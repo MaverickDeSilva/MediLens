@@ -2,7 +2,15 @@
 
 All three models are original architectures implemented in this repository and trained from random initialisation. No pretrained weights are used.
 
-> **Status:** the code and training pipeline are complete and tested. The checkpoints produced in development were **CPU smoke tests** to verify the pipeline. They are not trained on real-scale data and must not be used. Fill in the metrics below after full training runs.
+> **Status:** the code and training pipeline are complete and tested. Released weights so far are **small models trained on a 4-core CPU** (no GPU, no large datasets). They show the system working end to end, but they are not accurate enough to rely on. The X-ray model has not been released: it requires real chest X-ray data and a GPU.
+
+## Released models
+
+| Release | Model | Training | Result |
+|---|---|---|---|
+| v0.1.0 | Tokenizer | BPE, 4,096 tokens, on knowledge-base text | Exact round-trip on all test text |
+| v0.1.0 | MediGPT `tiny` (2.4M params, 256-token context) | 800 pretraining + 800 fine-tuning steps on knowledge-base data | SFT val loss 0.127. On 8 held-out questions, 3 generated answers were correct and passed all guardrails; 5 named the wrong medicine/test and were replaced by curated facts |
+| v0.1.0 | MediOCR (6.4M params) | 600 steps on synthetic lines | Synthetic CER 7.6% (45% of lines exact). On the demo report photo it found 9 of 11 tests but misread several digits (8 → 6) |
 
 ## MediGPT (language model)
 - **Type:** decoder-only transformer (RMSNorm, RoPE, GQA, SwiGLU), presets from 4.7M to 283M parameters.

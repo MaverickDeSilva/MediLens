@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Package trained MediLens models into a small, shareable zip.
+
+* keeps only what inference needs (config, weights, thresholds, metrics)
+* drops optimizer state and absolute paths from the training machine
+* stores float weights as fp16 (half the size; they load back into fp32)
+* lays files out exactly where the app looks (checkpoints/...), so the user
+  just unzips into the MediLens folder
+* verifies every exported file loads, and writes a manifest with sha256 sums
+
+    python scripts/export_models.py --version v0.1.0 \
+        --tokenizer checkpoints/tokenizer.json --text checkpoints/text/sft/best.pt \
+        --ocr checkpoints/ocr/best.pt --out dist/medilens-models-v0.1.0.zip
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from medilens.ocr.crnn import load_mediocr  # noqa: E402
+from medilens.text.model import load_medigpt  # noqa: E402
+from medilens.text.tokenizer import BPETokenizer  # noqa: E402
+from medilens.vision.xray_net import load_medixnet  # noqa: E402
+
+KEEP = {"config", "model", "thresholds", "metrics", "step", "val_loss", "stage", "cer", "line_acc",
+        "epoch", "val_mean_auroc"}
+
+
+def half_state(state: dict) -> dict:
+    """fp16 copy of a state dict, preserving tied (shared) tensors."""
+    out, seen = {}, {}
+    for k, t in state.items():
+        key = (t.data_ptr(), t.shape, t.dtype)
+        if key not in seen:
+            seen[key] = t.detach().half().clone() if t.is_floating_point() else t.detach().clone()
+        out[k] = seen[key]
+    return out
+
+
+def slim(src: Path, dst: Path) -> dict:
+    ck = torch.load(src, map_location="cpu", weights_only=False)
+    meta = {k: v for k, v in ck.items() if k in KEEP and k != "model"}
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({**meta, "model": half_state(ck["model"]), "format": "medilens-release-1"}, dst)
+    return {k: v for k, v in meta.items() if k not in ("config",)}
+
+
+def sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--version", required=True)
+    ap.add_argument("--tokenizer")
+    ap.add_argument("--text", help="MediGPT checkpoint (SFT)")
+    ap.add_argument("--ocr", help="MediOCR checkpoint")
+    ap.add_argument("--xray", help="MediXNet checkpoint (only one trained on real X-rays!)")
+    ap.add_argument("--notes", default="", help="free-text description stored in the manifest")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+
+    stage = Path(tempfile.mkdtemp())
+    manifest = {"version": a.version, "notes": a.notes, "files": {}}
+    try:
+        if a.tokenizer:
+            dst = stage / "checkpoints/tokenizer.json"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(a.tokenizer, dst)
+            manifest["files"]["checkpoints/tokenizer.json"] = {"vocab_size": BPETokenizer.load(dst).vocab_size}
+        jobs = [("text", a.text, "checkpoints/text/sft/best.pt", load_medigpt),
+                ("ocr", a.ocr, "checkpoints/ocr/best.pt", load_mediocr),
+                ("xray", a.xray, "checkpoints/xray/best.pt", load_medixnet)]
+        for name, src, rel, loader in jobs:
+            if not src:
+                continue
+            info = slim(Path(src), stage / rel)
+            model, _ = loader(stage / rel)  # must load cleanly into the inference code
+            info["parameters"] = sum(p.numel() for p in model.parameters())
+            manifest["files"][rel] = {"model": name, **info}
+        if a.text and a.tokenizer:
+            tok = BPETokenizer.load(stage / "checkpoints/tokenizer.json")
+            model, _ = load_medigpt(stage / "checkpoints/text/sft/best.pt")
+            assert model.cfg.vocab_size == tok.vocab_size, "tokenizer does not match the language model"
+        for rel in manifest["files"]:
+            p = stage / rel
+            manifest["files"][rel].update({"sha256": sha256(p), "bytes": p.stat().st_size})
+        (stage / "MODELS.json").write_text(json.dumps(manifest, indent=2, default=str))
+
+        out = Path(a.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            for p in sorted(stage.rglob("*")):
+                if p.is_file():
+                    z.write(p, p.relative_to(stage).as_posix())
+        print(json.dumps(manifest, indent=2, default=str))
+        print(f"\n{out} ({out.stat().st_size / 1e6:.1f} MB)")
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -76,6 +76,27 @@ medilens serve                          # private web app at http://127.0.0.1:87
 
 Reading photos needs the OCR model, X-rays need the X-ray model, and free-form answers use the language model. Train them as described below; checkpoints in `checkpoints/` are picked up automatically.
 
+## Download trained models
+
+Model weights are published as **GitHub Release** downloads, not stored in the code. Every model was trained from scratch by this project's own scripts, only on synthetic and knowledge-base data (no personal data).
+
+1. Open this repository's **Releases** page and download `medilens-models-<version>.zip`.
+2. Unzip it **inside the MediLens folder**, keeping its folder structure (it creates `checkpoints/...`). This works on any OS:
+   ```bash
+   python -m zipfile -e medilens-models-v0.1.0.zip .
+   ```
+3. Check that the app finds them:
+   ```bash
+   medilens status
+   ```
+
+Each zip has a `MODELS.json` listing every file's training metrics and SHA-256 checksum. The current releases are **small CPU-trained models**: useful for trying MediLens, not for relying on. See the release notes and [docs/MODEL_CARD.md](docs/MODEL_CARD.md) for exactly what each one can and can't do. No X-ray model is released yet: it needs real chest X-ray data and a GPU.
+
+To package your own trained models the same way:
+```bash
+python scripts/export_models.py --version v0.2.0 --tokenizer checkpoints/tokenizer.json --text checkpoints/text/sft/best.pt --ocr checkpoints/ocr/best.pt --out dist/medilens-models-v0.2.0.zip
+```
+
 ## Training the models (from scratch)
 
 Full guide, including hardware estimates: **[docs/TRAINING.md](docs/TRAINING.md)**. Data sources and licences: **[docs/DATA.md](docs/DATA.md)**.
