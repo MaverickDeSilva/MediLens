@@ -9,7 +9,7 @@ All three models are original architectures implemented in this repository and t
 | Version (`models/`) | Model | Training | Result |
 |---|---|---|---|
 | v0.1.0 | Tokenizer | BPE, 4,096 tokens, on knowledge-base text | Exact round-trip on all test text |
-| v0.1.0 | MediGPT `tiny` (2.4M params, 256-token context) | 800 pretraining + 800 fine-tuning steps on knowledge-base data | SFT val loss 0.127. On 8 held-out questions, 3 generated answers were correct and passed all guardrails; 5 named the wrong medicine/test and were replaced by curated facts |
+| v0.1.0 | MediGPT `tiny` (2.4M params, 256-token context) | 800 pretraining + 800 fine-tuning steps on knowledge-base data | SFT val loss 0.127. With `scripts/evaluate_answers.py` (16 questions): 6 generated answers accepted, all correct; the other 10 (wrong medicine/test, or off-topic) were rejected by the guardrails and replaced by curated facts in the app |
 | v0.1.0 | MediOCR (6.4M params) | 600 steps on synthetic lines | Synthetic CER 7.6% (45% of lines exact). On the demo report photo it found 9 of 11 tests but misread several digits (8 → 6) |
 
 ## MediGPT (language model)
@@ -18,7 +18,8 @@ All three models are original architectures implemented in this repository and t
 - **Training:** (1) next-token pretraining on general-English plus consumer-health text; (2) supervised fine-tuning on knowledge-base-grounded conversations and MedQuAD.
 - **Intended use:** rephrase verified facts provided as context into plain language; answer general health-literacy questions with retrieval.
 - **Out of scope:** diagnosis, dosing, emergencies, recalling exact reference values from memory.
-- **Metrics:** validation perplexity: _TBD_; grounded-answer accuracy on held-out set: _TBD_; safety prompt pass rate: _TBD_ (target 100%).
+- **Metrics:** run `scripts/evaluate_answers.py` (generation + guardrails, as in the app). The key safety number is **wrong answers accepted**, which must be 0; it was 0/16 for v0.1.0 after the guardrail fix described below.
+- **Guardrail fix (found by evaluation):** an off-topic answer to an X-ray question ("pleural effusion" answered about blood sugar/ESR) was initially accepted, because X-ray findings and short abbreviations weren't checked. Both are now covered and tested.
 - **Risks:** hallucination, outdated knowledge, English only.
 
 ## MediOCR (text recognition)

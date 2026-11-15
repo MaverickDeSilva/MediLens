@@ -104,3 +104,18 @@ def test_grounding_checks_catch_wrong_entity_answers():
     assert unanswered_entities("Eosinophils fight parasites.", "Can I stop taking warfarin?") == ["warfarin"]
     assert unanswered_entities("Warfarin (Coumadin) thins the blood.", "What is coumadin?") == []
     assert entity_ids("Is my HbA1c ok on metformin?") == ["lab:hba1c", "med:metformin"]
+
+
+def test_grounding_catches_off_topic_xray_and_short_abbreviation_answers():
+    # Both of these slipped past the earlier guardrails during model evaluation.
+    from medilens.safety.guard import entity_ids, unanswered_entities, ungrounded_entities
+
+    q = "What does a pleural effusion mean?"
+    ctx = "Effusion (chest X-ray finding): There may be fluid around the lung (pleural effusion)."
+    assert entity_ids(q) == ["xray:Effusion"]
+    assert unanswered_entities("This measures your blood sugar at any time of day.", q)
+    assert ungrounded_entities("ESR is a general marker of inflammation.", q + ctx) == ["esr"]
+    good = "There may be fluid around the lung. A doctor will look at the cause."
+    assert not unanswered_entities(good, q) and not ungrounded_entities(good, q + ctx)
+    # ambiguous everyday words are never treated as findings
+    assert entity_ids("Creatinine can be raised by high muscle mass.") == ["lab:creatinine"]

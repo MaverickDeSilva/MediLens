@@ -11,7 +11,9 @@ from .. import knowledge as kb
 
 @lru_cache(maxsize=1)
 def _entity_index() -> tuple[re.Pattern, dict[str, str], dict[str, list[str]]]:
-    """Every lab-test and medicine alias (>= 4 chars) -> entity id."""
+    """Every lab-test, medicine and X-ray-finding alias (>= 3 chars) -> entity id.
+    Short abbreviations (ESR, TSH, LDL...) matter: a small model drifting to
+    "ESR is a marker of inflammation" must be caught."""
     alias_to_id: dict[str, str] = {}
     for t in kb.lab_tests():
         for a in t["aliases"] + [t["name"]]:
@@ -19,7 +21,10 @@ def _entity_index() -> tuple[re.Pattern, dict[str, str], dict[str, list[str]]]:
     for m in kb.medications():
         for a in m["aliases"] + [m["name"]]:
             alias_to_id[a.lower()] = f"med:{m['id']}"
-    alias_to_id = {a: i for a, i in alias_to_id.items() if len(a) >= 4}
+    for label, f in kb.xray_findings().items():
+        for a in f.get("aliases", []):
+            alias_to_id[a.lower()] = f"xray:{label}"
+    alias_to_id = {a: i for a, i in alias_to_id.items() if len(a) >= 3}
     by_id: dict[str, list[str]] = {}
     for a, i in alias_to_id.items():
         by_id.setdefault(i, []).append(a)
