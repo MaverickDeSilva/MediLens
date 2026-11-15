@@ -63,8 +63,13 @@ def find_lab_test(name: str, cutoff: float = 0.86) -> dict | None:
     key2 = _norm(re.sub(r"\(.*?\)", "", name))
     if key2 in idx:
         return idx[key2]
-    if len(key2) < 4:  # short abbreviations must match exactly
+    if len(key2) < 4:  # short abbreviations must match exactly ("ALC" is not "A1c")
         return None
+    # Common OCR letter/digit confusions inside names: hbAlc -> hba1c, Bl2 -> b12.
+    for a, b in (("l", "1"), ("i", "1"), ("o", "0"), ("1", "l"), ("0", "o")):
+        key3 = re.sub(rf"(?<=[a-z0-9]){a}|{a}(?=[0-9])", b, key2)
+        if key3 != key2 and key3 in idx:
+            return idx[key3]
     m = difflib.get_close_matches(key2, idx.keys(), n=1, cutoff=cutoff)
     return idx[m[0]] if m else None
 

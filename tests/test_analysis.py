@@ -122,3 +122,9 @@ def test_entity_linked_retrieval_finds_brand_names(tmp_path):
     assert a.retrieve("Tell me about Augmentin.")[0][0].id == "med:co_amoxiclav"
     ans = a.ask("Tell me about Augmentin.")["answer"]
     assert "Clavulanic" in ans and "Ondansetron" not in ans
+
+
+def test_ocr_confusions_in_test_names():
+    assert kb.find_lab_test("hbAlc")["id"] == "hba1c"
+    assert kb.find_lab_test("Vitamin Bl2")["id"] == "vitamin_b12"
+    assert kb.find_lab_test("Alc") is None  # could be Absolute Lymphocyte Count: never guess

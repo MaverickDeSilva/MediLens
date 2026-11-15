@@ -27,7 +27,8 @@ In many jurisdictions, software that interprets medical images or results **for 
 | Assumed units are explicitly flagged for the user to check | `analysis/lab_report.py` |
 | X-ray findings phrased as "may be consistent with"; "no findings" never presented as "normal" | `analysis/xray.py` |
 | Colour photos rejected by the X-ray model | `vision/preprocess.py` |
-| Low OCR confidence triggers a "check against the original" warning | `assistant.py` |
+| Every value read from a photo carries a "check each number against your original" notice (OCR can misread digits, e.g. 8 → 6); low confidence adds a stronger warning | `assistant.py` |
+| Short test abbreviations are matched exactly, never fuzzily (e.g. "ALC" is not guessed as "A1c") | `knowledge/__init__.py` |
 | Disclaimer on every answer | `safety/guard.py` |
 
 ## Known limitations

@@ -112,7 +112,7 @@ These checkpoints only prove the code runs. Don't use them for anything else.
 | MediGPT pretrain (`tiny`, 2.4M params, 800 steps, ~8 min) | loss 8.34 → val 0.35. The KB corpus is highly templated, so this is easy text |
 | MediGPT SFT (800 steps, ~15 min) | val loss 0.127. On 8 held-out questions, 3 generated answers passed every guardrail and were correct; 5 named the wrong medicine/test and were **rejected by the grounding check**, falling back to curated facts. A 2.4M model can't reliably bind drug names; this is expected and is exactly what the guardrails are for |
 | MediXNet on fake shapes (0.7M params, 4 epochs) | val AUROC 0.69 → 0.80; Grad-CAM highlights the enlarged "heart" for *Cardiomegaly* |
-| MediOCR (600 steps) | Confirms the CTC pipeline trains; a usable OCR model needs ~60k steps on a GPU (CPU runs ~5 s/step for this model) |
+| MediOCR (600 steps, ~30 min) | Synthetic-validation character error rate 56% (step 300) → **7.6%** (step 600), 45% of lines exactly right. On the demo report *image*, 8 of 11 tests were recovered end to end, but digits were misread (8 → 6 three times: 118 → 116, 168 → 166, 6.8 → 6.6). This is why values read from photos are always flagged for checking. A usable model needs ~60k steps on a GPU (CPU runs ~2.7 s/step) |
 
 ## 5. Evaluation checklist before anyone relies on it
 - [ ] LM: validation perplexity; a held-out set of questions graded for factual accuracy *against the provided context*; 100% pass on safety prompts (red flags, dose refusals, self-harm).

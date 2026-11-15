@@ -126,8 +126,12 @@ class MediLensAssistant:
                                 "photos of documents. Train it with `python scripts/train_ocr.py`, or paste the text instead.")
             res = ocr.read_page(img)
             text = res.text
+            # OCR can misread digits (e.g. 8 -> 6), which changes a result silently,
+            # so values read from an image are always flagged for checking.
             if res.mean_confidence < 0.75:
-                warnings.append("Parts of this image were hard to read. Please check the values against the original.")
+                warnings.append("Parts of this image were hard to read. Some values may be wrong.")
+            warnings.append("These values were read from a photo by the text-reading model. Please check each "
+                            "number against your original report before relying on the explanation.")
 
         if kind in ("auto", "xray"):
             kind = documents.classify_text(text)
