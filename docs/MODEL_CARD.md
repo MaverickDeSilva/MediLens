@@ -6,7 +6,7 @@ All three models are original architectures implemented in this repository and t
 
 ## Released models
 
-| Release | Model | Training | Result |
+| Version (`models/`) | Model | Training | Result |
 |---|---|---|---|
 | v0.1.0 | Tokenizer | BPE, 4,096 tokens, on knowledge-base text | Exact round-trip on all test text |
 | v0.1.0 | MediGPT `tiny` (2.4M params, 256-token context) | 800 pretraining + 800 fine-tuning steps on knowledge-base data | SFT val loss 0.127. On 8 held-out questions, 3 generated answers were correct and passed all guardrails; 5 named the wrong medicine/test and were replaced by curated facts |

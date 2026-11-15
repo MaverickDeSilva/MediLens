@@ -18,6 +18,9 @@ runs/
 *.pt
 *.bin
 *.npy
+# ...except the published models in models/ (trained only on synthetic and
+# public data). Your own checkpoints/ stay private and are never committed.
+!models/**/*.pt
 
 # PERSONAL HEALTH DATA - must never be committed
 .medilens/

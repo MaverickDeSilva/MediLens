@@ -1,0 +1,29 @@
+{
+  "version": "v0.1.0",
+  "notes": "Small CPU-trained models: MediGPT tiny (2.4M params, 256-token context, 800+800 steps on knowledge-base data); MediOCR (600 steps on synthetic lines, CER 7.6%). Not accurate enough to rely on.",
+  "files": {
+    "tokenizer.json": {
+      "vocab_size": 4096,
+      "sha256": "48c96cc3280ca1b71ce4634bba6604464559ecb52d4a10b6f172de1b8998f360",
+      "bytes": 47366
+    },
+    "text/sft/best.pt": {
+      "model": "text",
+      "step": 800,
+      "val_loss": 0.12730153910815717,
+      "stage": "sft",
+      "parameters": 2361024,
+      "sha256": "a457be521f6e737daa1984a842e19b7fb4226f10de6c0f0af3206a73889932e8",
+      "bytes": 4729949
+    },
+    "ocr/best.pt": {
+      "model": "ocr",
+      "step": 600,
+      "cer": 0.07641837128521806,
+      "line_acc": 0.453125,
+      "parameters": 6417710,
+      "sha256": "318629252636a7833698e97fe22b3e6e20e82042a20326d066359f63a6300615",
+      "bytes": 12857705
+    }
+  }
+}

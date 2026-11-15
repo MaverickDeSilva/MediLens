@@ -74,27 +74,21 @@ medilens ask "What does a high TSH mean?"
 medilens serve                          # private web app at http://127.0.0.1:8765
 ```
 
-Reading photos needs the OCR model, X-rays need the X-ray model, and free-form answers use the language model. Train them as described below; checkpoints in `checkpoints/` are picked up automatically.
+Reading photos uses the text-reading (OCR) model, X-rays need the X-ray model, and free-form answers use the language model. Small trained versions of the first two are included (see below); X-rays need training on real data.
 
-## Download trained models
+## Trained models (included)
 
-Model weights are published as **GitHub Release** downloads, not stored in the code. Every model was trained from scratch by this project's own scripts, only on synthetic and knowledge-base data (no personal data).
+Trained weights ship in the [`models/`](models/) folder, so `git clone` (or `git pull`) gives you working models with no extra download. `medilens status` shows which ones the app found. Every model was trained from scratch by this project's own scripts, only on synthetic and knowledge-base data (no personal data). [`models/MODELS.json`](models/MODELS.json) lists each file's version, training metrics and SHA-256 checksum.
 
-1. Open this repository's **Releases** page and download `medilens-models-<version>.zip`.
-2. Unzip it **inside the MediLens folder**, keeping its folder structure (it creates `checkpoints/...`). This works on any OS:
-   ```bash
-   python -m zipfile -e medilens-models-v0.1.0.zip .
-   ```
-3. Check that the app finds them:
-   ```bash
-   medilens status
-   ```
+| Model | Size | Can it be relied on? |
+|---|---|---|
+| Language model (MediGPT `tiny`, 2.4M params) + tokenizer | 4.8 MB | **No.** Small CPU-trained model; wrong answers are caught by the grounding check and replaced with curated facts |
+| Text reader for photos (MediOCR) | 12.9 MB | **No.** Misreads some digits (e.g. 8 → 6); always check numbers against the original |
+| Chest X-ray (MediXNet) | not included | Needs real chest X-ray data and a GPU (see [docs/TRAINING.md](docs/TRAINING.md)) |
 
-Each zip has a `MODELS.json` listing every file's training metrics and SHA-256 checksum. The current releases are **small CPU-trained models**: useful for trying MediLens, not for relying on. See the release notes and [docs/MODEL_CARD.md](docs/MODEL_CARD.md) for exactly what each one can and can't do. No X-ray model is released yet: it needs real chest X-ray data and a GPU.
-
-To package your own trained models the same way:
+Models you train yourself go in `checkpoints/` (never committed: it may hold models fine-tuned on personal documents), and the app **prefers them** over `models/`. To publish your own trained models into `models/`:
 ```bash
-python scripts/export_models.py --version v0.2.0 --tokenizer checkpoints/tokenizer.json --text checkpoints/text/sft/best.pt --ocr checkpoints/ocr/best.pt --out dist/medilens-models-v0.2.0.zip
+python scripts/export_models.py --version v0.2.0 --tokenizer checkpoints/tokenizer.json --text checkpoints/text/sft/best.pt --ocr checkpoints/ocr/best.pt --out-dir models
 ```
 
 ## Training the models (from scratch)

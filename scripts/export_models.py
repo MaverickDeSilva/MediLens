@@ -4,13 +4,14 @@
 * keeps only what inference needs (config, weights, thresholds, metrics)
 * drops optimizer state and absolute paths from the training machine
 * stores float weights as fp16 (half the size; they load back into fp32)
-* lays files out exactly where the app looks (checkpoints/...), so the user
-  just unzips into the MediLens folder
+* writes either a models/ folder (shipped in the repo, found automatically)
+  or a zip laid out as checkpoints/... for unzipping into the MediLens folder
 * verifies every exported file loads, and writes a manifest with sha256 sums
 
     python scripts/export_models.py --version v0.1.0 \
         --tokenizer checkpoints/tokenizer.json --text checkpoints/text/sft/best.pt \
-        --ocr checkpoints/ocr/best.pt --out dist/medilens-models-v0.1.0.zip
+        --ocr checkpoints/ocr/best.pt --out-dir models          # publish into the repo
+    (or --out dist/medilens-models-v0.1.0.zip to make a zip that unzips into checkpoints/)
 """
 
 from __future__ import annotations
@@ -71,20 +72,24 @@ def main():
     ap.add_argument("--ocr", help="MediOCR checkpoint")
     ap.add_argument("--xray", help="MediXNet checkpoint (only one trained on real X-rays!)")
     ap.add_argument("--notes", default="", help="free-text description stored in the manifest")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", help="write a zip (files under checkpoints/, for unzipping into the MediLens folder)")
+    ap.add_argument("--out-dir", help="write files directly into this folder instead (e.g. models/)")
     a = ap.parse_args()
+    if bool(a.out) == bool(a.out_dir):
+        ap.error("give exactly one of --out or --out-dir")
 
     stage = Path(tempfile.mkdtemp())
+    pre = "checkpoints/" if a.out else ""
     manifest = {"version": a.version, "notes": a.notes, "files": {}}
     try:
         if a.tokenizer:
-            dst = stage / "checkpoints/tokenizer.json"
+            dst = stage / f"{pre}tokenizer.json"
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(a.tokenizer, dst)
-            manifest["files"]["checkpoints/tokenizer.json"] = {"vocab_size": BPETokenizer.load(dst).vocab_size}
-        jobs = [("text", a.text, "checkpoints/text/sft/best.pt", load_medigpt),
-                ("ocr", a.ocr, "checkpoints/ocr/best.pt", load_mediocr),
-                ("xray", a.xray, "checkpoints/xray/best.pt", load_medixnet)]
+            manifest["files"][f"{pre}tokenizer.json"] = {"vocab_size": BPETokenizer.load(dst).vocab_size}
+        jobs = [("text", a.text, f"{pre}text/sft/best.pt", load_medigpt),
+                ("ocr", a.ocr, f"{pre}ocr/best.pt", load_mediocr),
+                ("xray", a.xray, f"{pre}xray/best.pt", load_medixnet)]
         for name, src, rel, loader in jobs:
             if not src:
                 continue
@@ -93,21 +98,29 @@ def main():
             info["parameters"] = sum(p.numel() for p in model.parameters())
             manifest["files"][rel] = {"model": name, **info}
         if a.text and a.tokenizer:
-            tok = BPETokenizer.load(stage / "checkpoints/tokenizer.json")
-            model, _ = load_medigpt(stage / "checkpoints/text/sft/best.pt")
+            tok = BPETokenizer.load(stage / f"{pre}tokenizer.json")
+            model, _ = load_medigpt(stage / f"{pre}text/sft/best.pt")
             assert model.cfg.vocab_size == tok.vocab_size, "tokenizer does not match the language model"
         for rel in manifest["files"]:
             p = stage / rel
             manifest["files"][rel].update({"sha256": sha256(p), "bytes": p.stat().st_size})
         (stage / "MODELS.json").write_text(json.dumps(manifest, indent=2, default=str))
 
+        print(json.dumps(manifest, indent=2, default=str))
+        if a.out_dir:
+            dest = Path(a.out_dir)
+            if dest.exists():
+                shutil.rmtree(dest)  # replace the previous published version entirely
+            shutil.copytree(stage, dest)
+            size = sum(p.stat().st_size for p in dest.rglob("*") if p.is_file())
+            print(f"\n{dest}/ ({size / 1e6:.1f} MB)")
+            return
         out = Path(a.out)
         out.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             for p in sorted(stage.rglob("*")):
                 if p.is_file():
                     z.write(p, p.relative_to(stage).as_posix())
-        print(json.dumps(manifest, indent=2, default=str))
         print(f"\n{out} ({out.stat().st_size / 1e6:.1f} MB)")
     finally:
         shutil.rmtree(stage, ignore_errors=True)

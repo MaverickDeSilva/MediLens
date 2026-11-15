@@ -80,3 +80,22 @@ def test_server_security_and_flow(tmp_path):
         assert _call(port, f"/api/documents/{res['doc_id']}/delete", state.token, {})[0] == 200
     finally:
         httpd.shutdown()
+
+
+def test_settings_prefer_own_checkpoints_then_published_models(tmp_path, monkeypatch):
+    own, published = tmp_path / "checkpoints", tmp_path / "models"
+    for root in (own, published):
+        (root / "text" / "sft").mkdir(parents=True)
+        (root / "text" / "sft" / "best.pt").write_bytes(b"x")
+        (root / "tokenizer.json").write_text("{}")
+    (published / "ocr").mkdir()
+    (published / "ocr" / "best.pt").write_bytes(b"x")
+    monkeypatch.setenv("MEDILENS_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEDILENS_CHECKPOINTS", str(own))
+    monkeypatch.setenv("MEDILENS_MODELS", str(published))
+    s = Settings.load()
+    assert s.text_model == own / "text" / "sft" / "best.pt" and s.tokenizer == own / "tokenizer.json"
+    assert s.ocr_model == published / "ocr" / "best.pt"  # falls back to the published model
+    (own / "tokenizer.json").unlink()  # a text model without its tokenizer is never mixed with another's
+    s = Settings.load()
+    assert s.tokenizer == published / "tokenizer.json" and s.text_model == published / "text" / "sft" / "best.pt"

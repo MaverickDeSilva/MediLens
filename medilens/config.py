@@ -38,17 +38,20 @@ class Settings:
                 if k in {"home", "text_model", "tokenizer", "xray_model", "ocr_model"} and v:
                     v = Path(v).expanduser()
                 setattr(s, k, v)
-        # Fall back to the conventional checkpoint locations if present.
-        ckpt = Path(os.environ.get("MEDILENS_CHECKPOINTS", "checkpoints"))
-        defaults = {
-            "text_model": ckpt / "text" / "sft" / "best.pt",
-            "tokenizer": ckpt / "tokenizer.json",
-            "xray_model": ckpt / "xray" / "best.pt",
-            "ocr_model": ckpt / "ocr" / "best.pt",
-        }
-        for k, p in defaults.items():
-            if getattr(s, k) is None and p.exists():
-                setattr(s, k, p)
+        # Then your own trained checkpoints, then the published models shipped
+        # with the repository (models/). The language model and its tokenizer
+        # always come from the same place, since they must match.
+        roots = [
+            Path(os.environ.get("MEDILENS_CHECKPOINTS", "checkpoints")),
+            Path(os.environ.get("MEDILENS_MODELS", Path(__file__).resolve().parents[1] / "models")),
+        ]
+        for root in roots:
+            text, tok = root / "text" / "sft" / "best.pt", root / "tokenizer.json"
+            if s.text_model is None and s.tokenizer is None and text.exists() and tok.exists():
+                s.text_model, s.tokenizer = text, tok
+            for k, p in (("xray_model", root / "xray" / "best.pt"), ("ocr_model", root / "ocr" / "best.pt")):
+                if getattr(s, k) is None and p.exists():
+                    setattr(s, k, p)
         return s
 
     def save(self, path: Path | None = None) -> None:
