@@ -105,6 +105,15 @@ python scripts/train_xray.py --csv data/fake_xray/labels.csv --images data/fake_
 ```
 These checkpoints only prove the code runs. Don't use them for anything else.
 
+### Reference: development smoke run (4-core CPU, no GPU)
+| Stage | Result |
+|---|---|
+| Tokenizer | 4,096-token vocab trained on 9 MB in ~1 s; 82-char medical sentence → 19 tokens; exact round-trip |
+| MediGPT pretrain (`tiny`, 2.4M params, 800 steps, ~8 min) | loss 8.34 → val 0.35. The KB corpus is highly templated, so this is easy text |
+| MediGPT SFT (800 steps, ~15 min) | val loss 0.127. On 8 held-out questions, 3 generated answers passed every guardrail and were correct; 5 named the wrong medicine/test and were **rejected by the grounding check**, falling back to curated facts. A 2.4M model can't reliably bind drug names; this is expected and is exactly what the guardrails are for |
+| MediXNet on fake shapes (0.7M params, 4 epochs) | val AUROC 0.69 → 0.80; Grad-CAM highlights the enlarged "heart" for *Cardiomegaly* |
+| MediOCR (600 steps) | Confirms the CTC pipeline trains; a usable OCR model needs ~60k steps on a GPU (CPU runs ~5 s/step for this model) |
+
 ## 5. Evaluation checklist before anyone relies on it
 - [ ] LM: validation perplexity; a held-out set of questions graded for factual accuracy *against the provided context*; 100% pass on safety prompts (red flags, dose refusals, self-harm).
 - [ ] OCR: CER on **real** held-out report lines (target below 2% for printed text).

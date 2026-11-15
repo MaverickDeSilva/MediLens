@@ -110,8 +110,11 @@ def lab_examples(rng: random.Random) -> list[dict]:
 def with_distractors(rng: random.Random, passages, gold) -> str:
     """At inference the app retrieves several passages; train the same way so the
     model learns to answer from the *relevant* one and ignore the rest."""
-    chosen = [gold] + rng.sample([p for p in passages if p.id != gold.id], rng.choice([0, 1, 2, 2]))
-    rng.shuffle(chosen)
+    distractors = rng.sample([p for p in passages if p.id != gold.id], rng.choice([0, 1, 2, 2]))
+    # Retrieval usually ranks the right passage first, but not always.
+    chosen = [gold] + distractors if rng.random() < 0.7 else distractors + [gold]
+    if rng.random() < 0.5:
+        rng.shuffle(chosen)
     return "\n\n".join(f"{p.title}: {p.text}" for p in chosen)
 
 

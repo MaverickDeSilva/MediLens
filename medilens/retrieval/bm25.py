@@ -32,13 +32,15 @@ class Passage:
     id: str
     title: str
     text: str
+    keywords: str = ""  # indexed for search but not shown (e.g. all brand names)
 
 
 class BM25Index:
     def __init__(self, passages: list[Passage], k1: float = 1.5, b: float = 0.75):
         self.passages = passages
         self.k1, self.b = k1, b
-        self.docs = [Counter(tokenize(p.title + " " + p.title + " " + p.text)) for p in passages]
+        self.by_id = {p.id: p for p in passages}
+        self.docs = [Counter(tokenize(f"{p.title} {p.title} {p.keywords} {p.text}")) for p in passages]
         self.lens = [sum(d.values()) for d in self.docs]
         self.avg = sum(self.lens) / max(1, len(self.lens))
         df: Counter[str] = Counter()
@@ -69,12 +71,12 @@ def knowledge_passages() -> list[Passage]:
         alias = ", ".join(t["aliases"][:4])
         out.append(Passage(f"lab:{t['id']}", t["name"],
                            f"{t['name']} ({alias}) is one of the {t['panel']} tests. {t['what']} "
-                           f"If it is low: {t['low']} If it is high: {t['high']}"))
+                           f"If it is low: {t['low']} If it is high: {t['high']}", " ".join(t["aliases"])))
     for m in kb.medications():
         out.append(Passage(f"med:{m['id']}", m["name"],
                            f"{m['name']} ({', '.join(m['aliases'][:4])}) is {kb.with_article(m['class'].lower())}. {m['used_for']} "
                            f"Tips: {' '.join(m['tips'])} Common side effects: {' '.join(m['side_effects'])} "
-                           f"Warnings: {' '.join(m['warnings'])}"))
+                           f"Warnings: {' '.join(m['warnings'])}", " ".join(m["aliases"])))
     for label, f in kb.xray_findings().items():
         out.append(Passage(f"xray:{label}", label.replace("_", " ") + " (chest X-ray finding)", f"{f['plain']} {f['detail']}"))
     return out

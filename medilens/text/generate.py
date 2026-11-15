@@ -23,7 +23,8 @@ def sample(
 ) -> list[int]:
     model.eval()
     max_ctx = model.cfg.max_seq_len
-    prompt_ids = prompt_ids[-(max_ctx - max_new_tokens) :] if len(prompt_ids) + max_new_tokens > max_ctx else prompt_ids
+    if len(prompt_ids) >= max_ctx:  # callers should budget the prompt (see encode_chat); last resort
+        prompt_ids = prompt_ids[-(max_ctx - 1) :]
     idx = torch.tensor([prompt_ids], dtype=torch.long, device=device)
     logits, _, cache = model(idx, last_only=True)
     out: list[int] = []
@@ -74,6 +75,8 @@ class ChatModel:
             msgs.append({"role": "context", "content": context})
         msgs += history or []
         msgs.append({"role": "user", "content": user})
-        ids, _ = encode_chat(self.tok, msgs, add_generation_prompt=True)
+        ctx = self.model.cfg.max_seq_len
+        reserve = min(kw.get("max_new_tokens", 256), ctx // 3)  # keep room for context in small models
+        ids, _ = encode_chat(self.tok, msgs, add_generation_prompt=True, max_len=ctx, reserve=reserve)
         out = sample(self.model, ids, stop_ids=self.stop, device=self.device, **kw)
         return self.tok.decode(out).strip()

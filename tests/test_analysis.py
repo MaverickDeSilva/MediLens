@@ -110,3 +110,15 @@ def test_no_redundant_doctor_questions():
 def test_value_not_swallowed_into_name():
     p = parse_line("LDL Cholesterol 165 mg/dL")
     assert p["test"]["id"] == "ldl" and p["value"] == 165
+
+
+def test_entity_linked_retrieval_finds_brand_names(tmp_path):
+    from medilens.assistant import MediLensAssistant
+    from medilens.config import Settings
+
+    s = Settings(home=tmp_path)
+    s.text_model = s.tokenizer = s.xray_model = s.ocr_model = None
+    a = MediLensAssistant(s)
+    assert a.retrieve("Tell me about Augmentin.")[0][0].id == "med:co_amoxiclav"
+    ans = a.ask("Tell me about Augmentin.")["answer"]
+    assert "Clavulanic" in ans and "Ondansetron" not in ans

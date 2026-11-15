@@ -29,14 +29,31 @@ def encode_chat(
     messages: list[dict],
     add_generation_prompt: bool = False,
     max_len: int | None = None,
+    reserve: int = 0,
 ) -> tuple[list[int], list[int]]:
-    """Return (input_ids, labels). labels are -100 except on assistant text."""
+    """Return (input_ids, labels). labels are -100 except on assistant text.
+
+    If the conversation exceeds ``max_len - reserve`` tokens (``reserve`` = room
+    kept for generation), the *context* turns are trimmed first (keeping their
+    beginning, where the best-ranked passage sits), so the system prompt,
+    question and answer survive intact.
+    """
+    end = tok.token_id("<|end|>")
+    bodies = [tok.encode(m["content"].strip(), allow_special=False) for m in messages]
+    if max_len is not None:
+        tail = 1 if (add_generation_prompt or (messages and messages[-1]["role"] == "assistant")) else 0
+        over = 1 + sum(len(b) + 2 for b in bodies) + tail - (max_len - reserve)
+        for i, m in enumerate(messages):
+            if over <= 0:
+                break
+            if m["role"] == "context":
+                cut = min(over, len(bodies[i]))
+                bodies[i] = bodies[i][: len(bodies[i]) - cut]
+                over -= cut
     ids = [tok.bos_id]
     labels = [-100]
-    end = tok.token_id("<|end|>")
-    for m in messages:
+    for m, body in zip(messages, bodies):
         role_tok = tok.token_id(ROLE_TOKENS[m["role"]])
-        body = tok.encode(m["content"].strip(), allow_special=False)
         ids += [role_tok] + body + [end]
         if m["role"] == "assistant":
             labels += [-100] + body + [end]

@@ -90,3 +90,17 @@ def test_sampling_respects_stop_and_length():
     assert len(out) <= 10
     greedy = sample(m, [1, 2, 3], max_new_tokens=5, temperature=0)
     assert greedy == sample(m, [1, 2, 3], max_new_tokens=5, temperature=0)
+
+
+def test_context_is_trimmed_before_answer():
+    tok = BPETokenizer.train(CORPUS, vocab_size=300)
+    msgs = [{"role": "system", "content": "Be kind."},
+            {"role": "context", "content": "Hemoglobin carries oxygen. " * 40},
+            {"role": "user", "content": "What is hemoglobin?"},
+            {"role": "assistant", "content": "It carries oxygen."}]
+    ids, labels = encode_chat(tok, msgs, max_len=64)
+    assert len(ids) <= 64
+    supervised = [i for i, l in zip(ids, labels) if l != -100]
+    assert tok.decode(supervised).startswith("It carries oxygen.")  # answer survived intact
+    gen_ids, _ = encode_chat(tok, msgs[:3], add_generation_prompt=True, max_len=64, reserve=20)
+    assert len(gen_ids) <= 44 and gen_ids[-1] == tok.token_id("<|assistant|>")

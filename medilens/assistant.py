@@ -163,7 +163,7 @@ class MediLensAssistant:
         if is_dose_question(question):
             prefix += DOSE_NOTICE + "\n\n"
 
-        hits = self.index.search(question, k=3)
+        hits = self.retrieve(question, k=3)
         context_parts = []
         if document:
             context_parts.append("The person's document, as analysed:\n" + document.get("explanation", "")[:2500])
@@ -192,6 +192,16 @@ class MediLensAssistant:
             "sources": [p.title for p, _ in hits],
         }
 
+    def retrieve(self, question: str, k: int = 3):
+        """Entity linking first (a named medicine/test always gets its own
+        passage, ranked first), then BM25 for the rest."""
+        linked = [self.index.by_id[e] for e in entity_ids(question) if e in self.index.by_id]
+        hits = [(p, float("inf")) for p in linked]
+        for p, s in self.index.search(question, k=k + len(linked)):
+            if p not in linked:
+                hits.append((p, s))
+        return hits[:max(k, len(linked))]
+
     @staticmethod
     def _extractive_answer(question: str, hits, document: dict | None) -> str:
         if not hits and not document:
@@ -205,6 +215,7 @@ class MediLensAssistant:
         named = set(entity_ids(question))
         about = [(p, s) for p, s in hits if p.id in named]
         chosen = about or [(p, s) for i, (p, s) in enumerate(hits[:2]) if i == 0 or s >= 0.7 * hits[0][1]]
+        chosen = chosen[:2]
         for p, _ in chosen:
             parts.append(f"**{p.title}.** {p.text}")
         return "\n\n".join(parts)
