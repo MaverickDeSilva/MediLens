@@ -11,6 +11,8 @@ All three models are original architectures implemented in this repository and t
 | v0.1.0 | Tokenizer | BPE, 4,096 tokens, on knowledge-base text | Exact round-trip on all test text |
 | v0.1.0 | MediGPT `tiny` (2.4M params, 256-token context) | 800 pretraining + 800 fine-tuning steps on knowledge-base data | SFT val loss 0.127. With `scripts/evaluate_answers.py` (16 questions): 6 generated answers accepted, all correct; the other 10 (wrong medicine/test, or off-topic) were rejected by the guardrails and replaced by curated facts in the app |
 | v0.1.0 | MediOCR (6.4M params) | 600 steps on synthetic lines | Synthetic CER 7.6% (45% of lines exact). On the demo report photo it found 9 of 11 tests but misread several digits (8 → 6) |
+| **v0.2.0** (current) | Tokenizer, MediGPT `tiny` | unchanged from v0.1.0 | A retrain with a 512-token context scored the same on `scripts/evaluate_answers.py` (6/16 accepted, all correct), so v0.1.0 was kept |
+| **v0.2.0** (current) | MediOCR (6.4M params) | + 1,800 steps (2,400 in total) on synthetic lines | Synthetic CER **2.4%** (91% of lines exact). With the v0.2 page clean-up, `scripts/evaluate_ocr.py` (demo report and prescription under 16 photo conditions): **176/176 lab values right, 0 wrong**; prescription CER 0% in 15 of 16 conditions (0.6% when tilted). v0.1.0 under the same test: 93/176 right, **46 wrong** |
 
 ## MediGPT (language model)
 - **Type:** decoder-only transformer (RMSNorm, RoPE, GQA, SwiGLU), presets from 4.7M to 283M parameters.
@@ -25,8 +27,10 @@ All three models are original architectures implemented in this repository and t
 ## MediOCR (text recognition)
 - **Type:** CRNN (CNN + 2-layer BiLSTM), CTC loss, 109 characters, 6.4M parameters.
 - **Training data:** synthetic rendered lab/prescription lines; optional real-line fine-tuning.
-- **Metrics:** synthetic validation CER: _TBD_; real held-out CER: _TBD_.
-- **Limitations:** printed text only; struggles with handwriting, heavy skew, glare and complex multi-column layouts.
+- **Page clean-up (v0.2):** before reading, the page is evened out (shadows, a table around the page, white-on-black) and table borders are painted out; see `medilens/ocr/segment.py`.
+- **Metrics:** synthetic validation CER 2.4% (v0.2.0). Robustness: run `scripts/evaluate_ocr.py`; the key safety number is **values read wrong**, which should be 0 (a wrong number is worse than a missing one). Real held-out CER: _TBD_ (needs real, consented report photos).
+- **Number formats:** `7,800`, `1,50,000` (lakh grouping) and `0,9` (decimal comma) are understood. A number like `7.800` is read as 7,800 only when its own reference range is in the thousands, and the user is told.
+- **Limitations:** printed text only; trained on synthetic lines, so real-photo accuracy is unmeasured. Struggles with handwriting, tilt beyond a few degrees (no deskew yet), glare, and rules drawn through the text itself.
 
 ## MediXNet (chest X-ray)
 - **Type:** residual CNN with squeeze-and-excitation, 11.3M parameters at full width, 14 sigmoid outputs, Grad-CAM explanations.

@@ -61,7 +61,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 git clone <this repo> && cd MediLens
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[pdf,dev]"
-pytest                                  # 45 tests, CPU only
+pytest                                  # 52 tests, CPU only
 ```
 
 The lab-report and prescription explainers work **immediately** on text and PDFs, with no trained model needed:
@@ -83,12 +83,12 @@ Trained weights ship in the [`models/`](models/) folder, so `git clone` (or `git
 | Model | Size | Can it be relied on? |
 |---|---|---|
 | Language model (MediGPT `tiny`, 2.4M params) + tokenizer | 4.8 MB | **No.** Small CPU-trained model; wrong answers are caught by the grounding check and replaced with curated facts |
-| Text reader for photos (MediOCR) | 12.9 MB | **No.** Misreads some digits (e.g. 8 → 6); always check numbers against the original |
+| Text reader for photos (MediOCR v0.2, 6.4M params) | 12.9 MB | **Not on its own.** Reads the demo report correctly under 16 kinds of photo damage (shadows, blur, a table around the page, boxed tables…; `scripts/evaluate_ocr.py`), but it was trained only on synthetic text and has not been tested on real reports. The app always asks you to check each number |
 | Chest X-ray (MediXNet) | not included | Needs real chest X-ray data and a GPU (see [docs/TRAINING.md](docs/TRAINING.md)) |
 
 Models you train yourself go in `checkpoints/` (never committed: it may hold models fine-tuned on personal documents), and the app **prefers them** over `models/`. To publish your own trained models into `models/`:
 ```bash
-python scripts/export_models.py --version v0.2.0 --tokenizer checkpoints/tokenizer.json --text checkpoints/text/sft/best.pt --ocr checkpoints/ocr/best.pt --out-dir models
+python scripts/export_models.py --version v0.3.0 --tokenizer checkpoints/tokenizer.json --text checkpoints/text/sft/best.pt --ocr checkpoints/ocr/best.pt --out-dir models
 ```
 
 ## Training the models (from scratch)

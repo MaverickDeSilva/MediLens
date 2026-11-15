@@ -6,7 +6,7 @@ MediLens follows one rule above all: **facts come from verifiable code and curat
 
 ### Lab report
 1. **Input**: photo/scan → MediOCR, PDF → embedded text (`pypdf`), or pasted text.
-2. **Parse** (`analysis/lab_report.py`): for each line, find the longest leading phrase that matches a known test (aliases plus fuzzy matching for OCR typos such as `Hemogl0bin`), then the value, an optional H/L flag, the unit and the reference range (`a - b`, `< b`, `> a`).
+2. **Parse** (`analysis/lab_report.py`): for each line, find the longest leading phrase that matches a known test (aliases plus fuzzy matching for OCR typos such as `Hemogl0bin`), then the value (`7,800`, `1,50,000`, decimal comma `0,9`; `7.800` counts as 7,800 only when the line's own range is in the thousands, and the user is told), an optional H/L flag, the unit and the reference range (`a - b`, `< b`, `> a`).
 3. **Normalise units**: 85 unit spellings (`/cumm`, `x10³/µL`, `lakhs/cumm`, `mg%`…) map to canonical units with conversion factors. If the unit is missing, the most plausible unit is inferred from the value's magnitude and flagged as *assumed*.
 4. **Interpret**: compare against **the report's own range first**, else typical adult ranges (sex-specific where relevant). Guideline bands add categories, e.g. *prediabetes range* for HbA1c 5.7–6.4 %. Critical values (e.g. K⁺ > 6.2 mmol/L) are escalated.
 5. **Explain**: a template renders verified facts into plain language, with suggested questions for the doctor.
@@ -48,7 +48,7 @@ Only assistant tokens carry loss during fine-tuning.
 Byte-level BPE with GPT-style pre-tokenisation. Id layout: 256 bytes, then 8 special tokens, then merges. Training uses incremental pair counts and a lazy heap, so it is fast in pure Python.
 
 ### MediOCR (`ocr/crnn.py`)
-Input: a line at 32 px height, any width. CNN (64→128→256→256→384→384→384 channels) reduces height to 1 and width by 4. A 2-layer BiLSTM (256 hidden) feeds a linear layer over 109 characters plus the CTC blank. Pages are split into lines and table cells by classical projection-profile segmentation (`ocr/segment.py`). Cells on a line are joined with a double space, which the lab parser uses as a column break.
+Input: a line at 32 px height, any width. CNN (64→128→256→256→384→384→384 channels) reduces height to 1 and width by 4. A 2-layer BiLSTM (256 hidden) feeds a linear layer over 109 characters plus the CTC blank. Before that, the page is cleaned (`ocr/segment.py`): it is divided by a local estimate of the paper brightness (the brightest spot in each of the four quadrants around a point, keeping the darkest, so sharp shadow edges and the table around a photographed page are handled), white-on-black is inverted, and table borders (ink runs far longer than a character) are painted out. Pages are then split into lines and table cells by classical projection-profile segmentation. The reader sees the cleaned page too. Cells on a line are joined with a double space, which the lab parser uses as a column break.
 
 ### MediXNet (`vision/xray_net.py`)
 Stem (2 conv + max-pool) → 4 residual stages (64/128/256/512 channels, 2 blocks each) with squeeze-and-excitation → global average pool → dropout → 14 logits. Zero-initialised last BatchNorm in each block. Grayscale 320×320 letterboxed input. Augmentation has no horizontal flips, because left/right matters on a chest film. Weighted BCE counters class imbalance.

@@ -13,15 +13,21 @@ from dataclasses import asdict, dataclass, field
 
 from .. import knowledge as kb
 
-NUM = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+"
+# Numbers as printed on reports: 7,800 / 1,500,000 / 1,50,000 (lakh grouping, common
+# in South Asia) / 0,9 (decimal comma: European style, or a dot misread by OCR).
+_GROUPED = r"\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}"
+NUM = rf"(?:{_GROUPED})(?:\.\d+)?(?![\d,])|\d+,\d{{1,2}}(?![\d,])|\d+(?:\.\d+)?|\.\d+"
 _NUM_RE = re.compile(NUM)
 _RANGE_RE = re.compile(rf"(?P<lo>{NUM})\s*(?:-|–|—|to)\s*(?P<hi>{NUM})", re.I)
 _UPPER_RE = re.compile(rf"(?:<=?|≤|up\s*to|upto|less\s+than|below)\s*(?P<hi>{NUM})", re.I)
 _LOWER_RE = re.compile(rf"(?:>=?|≥|more\s+than|greater\s+than|above)\s*(?P<lo>{NUM})", re.I)
 _FLAG_RE = re.compile(r"^\s*(?:\(|\[)?(H|L|HH|LL|HIGH|LOW|\*|↑|↓|A|ABN)(?:\)|\])?(?=\s|$)", re.I)
+_DOT_THOUSANDS = re.compile(r"\d{1,3}\.\d{3}")  # "7.800": European style, or a comma misread by OCR
 
 
 def _num(s: str) -> float:
+    if re.fullmatch(r"\d+,\d{1,2}", s):  # decimal comma; a thousands group always has 3 digits
+        return float(s.replace(",", "."))
     return float(s.replace(",", ""))
 
 
@@ -42,6 +48,7 @@ class LabResult:
     what: str
     meaning: str
     ask: list[str] = field(default_factory=list)
+    value_note: str | None = None  # e.g. how an ambiguous number was read
 
     @property
     def abnormal(self) -> bool:
@@ -96,7 +103,8 @@ def parse_line(line: str) -> dict | None:
     m = _NUM_RE.search(rest)
     if not m:
         return None
-    value = _num(m.group())
+    token = m.group()
+    value = _num(token)
     after = rest[m.end():]
 
     flag = None
@@ -121,7 +129,36 @@ def parse_line(line: str) -> dict | None:
         unit = kb.normalise_unit(unit_text.split()[0])
     if lo is not None and hi is not None and lo > hi:
         lo, hi = hi, lo
-    return {"test": test, "value": value, "unit": unit, "ref_low": lo, "ref_high": hi, "flag": flag}
+    return {"test": test, "value": value, "token": token, "unit": unit, "ref_low": lo, "ref_high": hi, "flag": flag}
+
+
+def _log_distance(v: float, lo: float | None, hi: float | None) -> float:
+    """How far v is from [lo, hi] in orders of magnitude (0 if inside)."""
+    if v <= 0:
+        return math.inf
+    d = 0.0
+    if lo is not None and lo > 0 and v < lo:
+        d = math.log10(lo / v)
+    elif hi is not None and hi > 0 and v > hi:
+        d = math.log10(v / hi)
+    return d
+
+
+def _dot_as_thousands(parsed: dict, conv) -> bool:
+    """True if a number like "7.800" must mean 7,800: only when the range it is
+    measured against (the report's own, else the typical one in the report's
+    unit) is about a thousand times larger. Without a known scale, leave it."""
+    if not _DOT_THOUSANDS.fullmatch(parsed.get("token", "")):
+        return False
+    lo, hi = parsed["ref_low"], parsed["ref_high"]
+    if lo is None and hi is None:
+        if not conv:
+            return False
+        klo, khi = parsed["test"]["range"]["any"]
+        lo, hi = klo * conv[0] + conv[1], khi * conv[0] + conv[1]
+    v = parsed["value"]
+    as_read, as_thousands = _log_distance(v, lo, hi), _log_distance(v * 1000, lo, hi)
+    return as_read >= 2 and as_thousands <= 0.5
 
 
 def _infer_unit(test: dict, value: float) -> str | None:
@@ -145,6 +182,11 @@ def interpret(parsed: dict, raw_line: str, sex: str | None = None) -> LabResult:
     value = parsed["value"]
     unit = parsed["unit"]
     conv = kb.unit_conversion(test, unit)
+    value_note = None
+    if _dot_as_thousands(parsed, conv):
+        value *= 1000
+        value_note = (f'written as "{parsed["token"]}" on the report; read as {value:,.0f} because of the '
+                      "range it is measured against. Please check this number on the report.")
     unit_assumed = False
     if conv is None:
         guess = _infer_unit(test, value)
@@ -219,6 +261,7 @@ def interpret(parsed: dict, raw_line: str, sex: str | None = None) -> LabResult:
         what=test["what"],
         meaning=meaning,
         ask=list(test.get("ask", [])),
+        value_note=value_note,
     )
 
 
@@ -308,13 +351,16 @@ def explain_lab_report(report: LabReport) -> str:
             out.append(f"  - *What this can mean:* {r.meaning}")
             if r.unit_assumed:
                 out.append(f"  - *Note:* the unit was unclear, so I assumed{pretty_unit(r.unit)}. Please check this on the report.")
+            if r.value_note:
+                out.append(f"  - *Note:* {r.value_note}")
     normal = [r for r in report.results if not r.abnormal]
     if normal:
         out.append("\n### Results within range")
         for r in normal:
             unit = pretty_unit(r.unit)
             cat = f" ({r.category})" if r.category and r.category != "normal" else ""
-            out.append(f"- {r.name}: {_fmt(r.value)}{unit}{cat}")
+            note = f" — note: {r.value_note}" if r.value_note else ""
+            out.append(f"- {r.name}: {_fmt(r.value)}{unit}{cat}{note}")
     qs = []
     present = {r.test_id: [a for a in kb.find_lab_test(r.name)["aliases"] if len(a) >= 4] for r in report.results}
     for r in ab:

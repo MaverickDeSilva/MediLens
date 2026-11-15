@@ -1,6 +1,6 @@
 {
-  "version": "v0.1.0",
-  "notes": "Small CPU-trained models: MediGPT tiny (2.4M params, 256-token context, 800+800 steps on knowledge-base data); MediOCR (600 steps on synthetic lines, CER 7.6%). Not accurate enough to rely on.",
+  "version": "v0.2.0",
+  "notes": "MediOCR retrained (600 + 1,800 steps on synthetic lines): synthetic CER 7.6% -> 2.4%, 91% of lines exact; with the v0.2 page clean-up it reads all 176 values in scripts/evaluate_ocr.py (16 photo conditions) with none wrong. MediGPT tiny and tokenizer unchanged from v0.1.0 (a 512-context retrain scored the same). Small CPU-trained models: always check values against the report.",
   "files": {
     "tokenizer.json": {
       "vocab_size": 4096,
@@ -18,11 +18,11 @@
     },
     "ocr/best.pt": {
       "model": "ocr",
-      "step": 600,
-      "cer": 0.07641837128521806,
-      "line_acc": 0.453125,
+      "step": 1800,
+      "cer": 0.023846153846153847,
+      "line_acc": 0.9140625,
       "parameters": 6417710,
-      "sha256": "318629252636a7833698e97fe22b3e6e20e82042a20326d066359f63a6300615",
+      "sha256": "03b8774bac010c0c63f463eeff5d1a15889bcc771f3233c45fe87947476b8788",
       "bytes": 12857705
     }
   }

@@ -128,3 +128,26 @@ def test_ocr_confusions_in_test_names():
     assert kb.find_lab_test("hbAlc")["id"] == "hba1c"
     assert kb.find_lab_test("Vitamin Bl2")["id"] == "vitamin_b12"
     assert kb.find_lab_test("Alc") is None  # could be Absolute Lymphocyte Count: never guess
+
+
+def test_number_formats_on_reports():
+    rep = analyse_lab_text(
+        "Platelet Count  1,50,000  /cumm  1,50,000 - 4,50,000\n"  # lakh grouping
+        "Serum Creatinine  0,9  mg/dL  0,6 - 1,1\n"  # decimal comma (or a dot misread by OCR)
+        "WBC  7,800  /cumm  4,000 - 11,000\n"
+    )
+    assert by_id(rep, "platelets").value == 150000 and by_id(rep, "platelets").status == "normal"
+    assert by_id(rep, "creatinine").value == 0.9 and by_id(rep, "creatinine").ref_high == 1.1
+    assert by_id(rep, "wbc").value == 7800
+
+
+def test_dot_thousands_only_when_the_scale_says_so():
+    # "7.800" against a range in the thousands is 7,800 (a misread comma), and the user is told
+    wbc = analyse_lab_text("WBC  7.800  /cumm  4000 - 11000").results[0]
+    assert wbc.value == 7800 and wbc.status == "normal" and "7.800" in wbc.value_note
+    assert "7.800" in explain_lab_report(analyse_lab_text("WBC  7.800  /cumm  4000 - 11000"))
+    # ...but real decimals with three digits stay as they are
+    for line, value in (("Serum Creatinine  1.100  mg/dL  0.6 - 1.1", 1.1),
+                        ("Platelet Count  1.500  lakhs/cumm  1.5 - 4.0", 1.5), ("TSH  4.500  uIU/mL", 4.5)):
+        r = analyse_lab_text(line).results[0]
+        assert r.value == value and r.value_note is None, line

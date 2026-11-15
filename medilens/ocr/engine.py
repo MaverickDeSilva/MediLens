@@ -10,7 +10,7 @@ from PIL import Image, ImageOps
 
 from .charset import Charset
 from .crnn import load_mediocr
-from .segment import segment_page
+from .segment import clean_page, segment_page
 
 LINE_HEIGHT = 32
 
@@ -85,7 +85,8 @@ class OCREngine:
         if max(img.size) > 3000:  # very large phone photos: speed up segmentation
             scale = 3000 / max(img.size)
             img = img.resize((int(img.width * scale), int(img.height * scale)), Image.BILINEAR)
-        segs = segment_page(img)
+        img = Image.fromarray(clean_page(np.asarray(img)))  # the reader sees the cleaned page too
+        segs = segment_page(img, clean=False)
         if not segs:
             return OCRResult(lines=[])
         texts = self.recognise([img.crop(s.box) for s in segs])

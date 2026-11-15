@@ -113,10 +113,11 @@ These checkpoints only prove the code runs. Don't use them for anything else.
 | MediGPT SFT (800 steps, ~15 min) | val loss 0.127. On 8 held-out questions, 3 generated answers passed every guardrail and were correct; 5 named the wrong medicine/test and were **rejected by the grounding check**, falling back to curated facts. A 2.4M model can't reliably bind drug names; this is expected and is exactly what the guardrails are for |
 | MediXNet on fake shapes (0.7M params, 4 epochs) | val AUROC 0.69 → 0.80; Grad-CAM highlights the enlarged "heart" for *Cardiomegaly* |
 | MediOCR (600 steps, ~30 min) | Synthetic-validation character error rate 56% (step 300) → **7.6%** (step 600), 45% of lines exactly right. On the demo report *image*, 8 of 11 tests were recovered end to end, but digits were misread (8 → 6 three times: 118 → 116, 168 → 166, 6.8 → 6.6). This is why values read from photos are always flagged for checking. A usable model needs ~60k steps on a GPU (CPU runs ~2.7 s/step) |
+| MediOCR continued (+1,800 steps, ~1 h 45 min, `--init-from checkpoints/ocr/best.pt --lr 5e-4`) | CER 6.1% (step 300) → 3.4% (600) → 2.7% (1,200) → **2.4%** (1,800), 91% of lines exact. The demo report photo is now read with every digit right; `scripts/evaluate_ocr.py` gives 176/176 values right, 0 wrong. Released as v0.2.0 |
 
 ## 5. Evaluation checklist before anyone relies on it
 - [ ] LM: validation perplexity; a held-out set of questions graded for factual accuracy *against the provided context*; 100% pass on safety prompts (red flags, dose refusals, self-harm).
-- [ ] OCR: CER on **real** held-out report lines (target below 2% for printed text).
+- [ ] OCR: CER on **real** held-out report lines (target below 2% for printed text). `scripts/evaluate_ocr.py` (photo damage on the demo documents) must show **0 values read wrong**.
 - [ ] X-ray: per-finding AUROC, sensitivity and specificity on a patient-disjoint test set **and** an external dataset; review Grad-CAM samples for shortcut learning (for example, attention on text markers or tubes).
 - [ ] Knowledge base reviewed and signed off by a qualified clinician and pharmacist.
 - [ ] Usability testing with non-medical users: do they understand the explanations, and do they still see their doctor?
