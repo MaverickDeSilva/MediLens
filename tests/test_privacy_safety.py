@@ -1,0 +1,106 @@
+import socket
+import subprocess
+import sys
+
+import pytest
+
+from medilens.privacy.vault import Vault, VaultError
+from medilens.safety.guard import filter_generated, is_dose_question, looks_degenerate
+from medilens.safety.red_flags import check_red_flags
+
+
+def test_vault_roundtrip_and_wrong_passphrase(tmp_path):
+    root = tmp_path / "vault"
+    v = Vault.create(root, "correct horse battery")
+    doc = v.add(b"PRIVATE REPORT: Hb 10.9", "report.txt", "lab_report")
+    v.put_analysis(doc, {"explanation": "low hemoglobin"})
+    # nothing readable on disk
+    for f in root.rglob("*"):
+        if f.is_file():
+            assert b"PRIVATE" not in f.read_bytes() and b"hemoglobin" not in f.read_bytes()
+    v2 = Vault.open(root, "correct horse battery")
+    assert v2.get(doc) == b"PRIVATE REPORT: Hb 10.9"
+    assert v2.get_analysis(doc)["explanation"] == "low hemoglobin"
+    assert v2.list()[0]["name"] == "report.txt"
+    with pytest.raises(VaultError):
+        Vault.open(root, "wrong passphrase!")
+
+
+def test_vault_tamper_detection_and_delete(tmp_path):
+    v = Vault.create(tmp_path / "v", "passphrase123")
+    doc = v.add(b"data", "a.txt")
+    blob = tmp_path / "v" / "blobs" / f"{doc}.enc"
+    raw = bytearray(blob.read_bytes())
+    raw[-1] ^= 1
+    blob.write_bytes(bytes(raw))
+    with pytest.raises(VaultError):
+        v.get(doc)
+    v.delete(doc)
+    assert not blob.exists() and v.list() == []
+
+
+def test_vault_change_passphrase(tmp_path):
+    v = Vault.create(tmp_path / "v", "old passphrase")
+    doc = v.add(b"x", "x")
+    v.change_passphrase("new passphrase")
+    assert Vault.open(tmp_path / "v", "new passphrase").get(doc) == b"x"
+    with pytest.raises(VaultError):
+        Vault.open(tmp_path / "v", "old passphrase")
+
+
+def test_offline_guard_blocks_network_but_allows_loopback():
+    code = r"""
+import socket
+from medilens.privacy.offline import enforce_offline, NetworkBlockedError
+enforce_offline()
+try:
+    socket.create_connection(("93.184.216.34", 80), timeout=1); print("LEAK")
+except NetworkBlockedError: print("blocked-ip")
+try:
+    socket.getaddrinfo("example.com", 443); print("LEAK")
+except NetworkBlockedError: print("blocked-dns")
+srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(1)
+c = socket.create_connection(srv.getsockname(), timeout=1); print("loopback-ok")
+"""
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)
+    assert out.stdout.split() == ["blocked-ip", "blocked-dns", "loopback-ok"], out.stderr
+
+
+@pytest.mark.parametrize("text,key", [
+    ("I have crushing chest pain and sweating", "chest_pain"),
+    ("my mum's face is drooping and she has slurred speech", "stroke"),
+    ("I can't breathe", "breathing"),
+    ("I took too many sleeping pills", "overdose"),
+    ("I want to end my life", "self_harm"),
+    ("I have dengue and my gums are bleeding", "dengue_warning"),
+])
+def test_red_flags(text, key):
+    assert key in {f.key for f in check_red_flags(text)}
+
+
+def test_no_red_flag_for_ordinary_questions():
+    for q in ["What does high LDL mean?", "Is my hemoglobin okay?", "What is a stroke risk factor?"]:
+        assert check_red_flags(q) == []
+
+
+def test_guardrails():
+    assert is_dose_question("Can I double my metformin dose?")
+    assert is_dose_question("how many tablets should I take")
+    assert not is_dose_question("What is metformin used for?")
+    gen = "Metformin lowers sugar. You should take 2000 mg tonight. Talk to your doctor."
+    assert "2000" not in filter_generated(gen, context="metformin 500 mg BD")
+    assert "500 mg" in filter_generated("Take 500 mg twice a day as written.", context="Metformin 500 mg BD")
+    assert looks_degenerate("the the the the the the the the the")
+    assert not looks_degenerate("Hemoglobin carries oxygen around your body using red blood cells.")
+
+
+def test_grounding_checks_catch_wrong_entity_answers():
+    from medilens.safety.guard import entity_ids, unanswered_entities, ungrounded_entities
+
+    q = "What are the side effects of amlodipine?"
+    ctx = "Amlodipine (amlodipine, norvasc): common side effects are ankle swelling and flushing."
+    assert ungrounded_entities("Common side effects of Frusemide include thirst.", q + ctx) == ["frusemide"]
+    assert ungrounded_entities("Amlodipine (Norvasc) can cause ankle swelling.", q + ctx) == []
+    assert unanswered_entities("Eosinophils fight parasites.", "Can I stop taking warfarin?") == ["warfarin"]
+    assert unanswered_entities("Warfarin (Coumadin) thins the blood.", "What is coumadin?") == []
+    assert entity_ids("Is my HbA1c ok on metformin?") == ["lab:hba1c", "med:metformin"]

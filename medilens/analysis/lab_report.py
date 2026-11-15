@@ -1,0 +1,331 @@
+"""Lab report understanding: text lines -> structured, interpreted results.
+
+This part is deliberately deterministic (rules + curated knowledge base),
+not generative: numbers, units and reference ranges must never be
+"hallucinated". The language model only rephrases these verified facts.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import asdict, dataclass, field
+
+from .. import knowledge as kb
+
+NUM = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+"
+_NUM_RE = re.compile(NUM)
+_RANGE_RE = re.compile(rf"(?P<lo>{NUM})\s*(?:-|–|—|to)\s*(?P<hi>{NUM})", re.I)
+_UPPER_RE = re.compile(rf"(?:<=?|≤|up\s*to|upto|less\s+than|below)\s*(?P<hi>{NUM})", re.I)
+_LOWER_RE = re.compile(rf"(?:>=?|≥|more\s+than|greater\s+than|above)\s*(?P<lo>{NUM})", re.I)
+_FLAG_RE = re.compile(r"^\s*(?:\(|\[)?(H|L|HH|LL|HIGH|LOW|\*|↑|↓|A|ABN)(?:\)|\])?(?=\s|$)", re.I)
+
+
+def _num(s: str) -> float:
+    return float(s.replace(",", ""))
+
+
+@dataclass
+class LabResult:
+    test_id: str
+    name: str
+    panel: str
+    raw_line: str
+    value: float
+    unit: str | None
+    unit_assumed: bool
+    ref_low: float | None
+    ref_high: float | None
+    ref_source: str  # "report" | "typical" | "none"
+    status: str  # low | normal | high | borderline | critical_low | critical_high | unknown
+    category: str | None  # guideline band label, e.g. "in the prediabetes range"
+    what: str
+    meaning: str
+    ask: list[str] = field(default_factory=list)
+
+    @property
+    def abnormal(self) -> bool:
+        return self.status not in ("normal", "unknown")
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class LabReport:
+    results: list[LabResult]
+    unrecognised: list[str]
+    sex: str | None = None
+
+    @property
+    def abnormal(self) -> list[LabResult]:
+        return [r for r in self.results if r.abnormal]
+
+    @property
+    def critical(self) -> list[LabResult]:
+        return [r for r in self.results if r.status.startswith("critical")]
+
+    def to_dict(self) -> dict:
+        return {
+            "results": [r.to_dict() for r in self.results],
+            "unrecognised": self.unrecognised,
+            "sex": self.sex,
+        }
+
+
+# ------------------------------------------------------------------ parsing
+def _split_name(line: str) -> tuple[dict | None, str]:
+    """Find the longest leading phrase that names a known test."""
+    # Separate a name glued to its value ("Hb:12.1") and drop leading bullets.
+    clean = re.sub(r"[:=]", " ", line).strip(" -•*\t")
+    words = clean.split()
+    # The name can't extend past the first purely numeric token (that's the value).
+    limit = next((i for i, w in enumerate(words) if _NUM_RE.fullmatch(w)), len(words))
+    for k in range(min(7, limit), 0, -1):
+        cand = " ".join(words[:k])
+        test = kb.find_lab_test(cand)
+        if test:
+            return test, " ".join(words[k:])
+    return None, clean
+
+
+def parse_line(line: str) -> dict | None:
+    test, rest = _split_name(line)
+    if test is None:
+        return None
+    m = _NUM_RE.search(rest)
+    if not m:
+        return None
+    value = _num(m.group())
+    after = rest[m.end():]
+
+    flag = None
+    fm = _FLAG_RE.match(after)
+    if fm:
+        flag = fm.group(1).upper()
+        after = after[fm.end():]
+
+    lo = hi = None
+    rng_m = _RANGE_RE.search(after) or _UPPER_RE.search(after) or _LOWER_RE.search(after)
+    unit_text = after
+    if rng_m:
+        g = rng_m.groupdict()
+        lo = _num(g["lo"]) if g.get("lo") else None
+        hi = _num(g["hi"]) if g.get("hi") else None
+        unit_text = after[: rng_m.start()]
+        if not unit_text.strip():
+            unit_text = after[rng_m.end():]  # unit printed after the range
+    unit_text = re.sub(r"[()\[\]]", " ", unit_text).strip()
+    unit = kb.normalise_unit(unit_text)
+    if unit is None and unit_text:
+        unit = kb.normalise_unit(unit_text.split()[0])
+    if lo is not None and hi is not None and lo > hi:
+        lo, hi = hi, lo
+    return {"test": test, "value": value, "unit": unit, "ref_low": lo, "ref_high": hi, "flag": flag}
+
+
+def _infer_unit(test: dict, value: float) -> str | None:
+    """Pick the unit under which the value is most plausible (closest in log
+    space to the typical range). Used when the report's unit is missing/unreadable."""
+    lo, hi = test["range"]["any"]
+    best, best_d = None, math.inf
+    for u, (f, o) in test["units"].items():
+        a, b = lo * f + o, hi * f + o
+        if value <= 0:
+            continue
+        a = max(a, 1e-3)
+        d = 0.0 if a <= value <= b else min(abs(math.log(value / a)), abs(math.log(value / max(b, 1e-3))))
+        if d < best_d:
+            best, best_d = u, d
+    return best
+
+
+def interpret(parsed: dict, raw_line: str, sex: str | None = None) -> LabResult:
+    test = parsed["test"]
+    value = parsed["value"]
+    unit = parsed["unit"]
+    conv = kb.unit_conversion(test, unit)
+    unit_assumed = False
+    if conv is None:
+        guess = _infer_unit(test, value)
+        if guess is not None:
+            unit, conv, unit_assumed = guess, tuple(test["units"][guess]), True
+
+    canonical = (value - conv[1]) / conv[0] if conv else None
+    sex_key = sex if sex in ("male", "female") and sex in test["range"] else "any"
+
+    lo, hi, source = parsed["ref_low"], parsed["ref_high"], "report"
+    if lo is None and hi is None:
+        source = "none"
+        if conv:
+            klo, khi = test["range"][sex_key]
+            lo, hi, source = klo * conv[0] + conv[1], khi * conv[0] + conv[1], "typical"
+
+    status = "unknown"
+    if lo is not None or hi is not None:
+        if lo is not None and value < lo:
+            status = "low"
+        elif hi is not None and value > hi:
+            status = "high"
+        else:
+            status = "normal"
+    elif parsed.get("flag") in ("H", "HH", "HIGH", "↑"):
+        status = "high"
+    elif parsed.get("flag") in ("L", "LL", "LOW", "↓"):
+        status = "low"
+
+    category = None
+    bands = test.get(f"bands_{sex}") or test.get("bands")
+    if canonical is not None and bands:
+        for band in bands:
+            if band["below"] is None or canonical < band["below"]:
+                category = band["label"]
+                if source != "report":
+                    status = band["status"]
+                break
+
+    crit = test.get("critical", {})
+    if canonical is not None:
+        if "low" in crit and canonical < crit["low"]:
+            status = "critical_low"
+        elif "high" in crit and canonical > crit["high"]:
+            status = "critical_high"
+
+    if status in ("low", "critical_low"):
+        meaning = test["low"]
+    elif status in ("high", "critical_high"):
+        meaning = test["high"]
+    elif status == "borderline":
+        # Which side of the typical range is it on? (e.g. prediabetes = high side,
+        # vitamin D "insufficient" = low side)
+        below = canonical is not None and canonical < test["range"]["any"][0]
+        meaning = test["low"] if below else test["high"]
+    else:
+        meaning = "This result is within the expected range."
+
+    return LabResult(
+        test_id=test["id"],
+        name=test["name"],
+        panel=test["panel"],
+        raw_line=raw_line.strip(),
+        value=value,
+        unit=unit,
+        unit_assumed=unit_assumed,
+        ref_low=None if lo is None else round(lo, 3),
+        ref_high=None if hi is None else round(hi, 3),
+        ref_source=source,
+        status=status,
+        category=category,
+        what=test["what"],
+        meaning=meaning,
+        ask=list(test.get("ask", [])),
+    )
+
+
+def analyse_lab_text(text: str, sex: str | None = None) -> LabReport:
+    results: list[LabResult] = []
+    unrecognised: list[str] = []
+    seen: set[str] = set()
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or not _NUM_RE.search(line):
+            continue
+        parsed = parse_line(line)
+        if parsed is None:
+            if re.search(r"[A-Za-z]{3,}", line):
+                unrecognised.append(line)
+            continue
+        r = interpret(parsed, line, sex)
+        if r.test_id in seen:  # keep first occurrence (reports sometimes repeat in summaries)
+            continue
+        seen.add(r.test_id)
+        results.append(r)
+    return LabReport(results=results, unrecognised=unrecognised[:30], sex=sex)
+
+
+# -------------------------------------------------------------- explanation
+_STATUS_WORDS = {
+    "low": "lower than the reference range",
+    "high": "higher than the reference range",
+    "borderline": "borderline",
+    "critical_low": "MUCH lower than expected",
+    "critical_high": "MUCH higher than expected",
+    "normal": "within the reference range",
+    "unknown": "could not be compared to a range",
+}
+
+
+_PRETTY_UNITS = {"uIU/mL": "µIU/mL", "umol/L": "µmol/L", "cells/uL": "cells/µL", "ug/L": "µg/L",
+                 "x10^9/L": "×10⁹/L", "x10^3/uL": "×10³/µL", "x10^12/L": "×10¹²/L", "x10^6/uL": "×10⁶/µL",
+                 "mL/min/1.73m2": "mL/min/1.73m²"}
+
+
+def pretty_unit(u: str | None) -> str:
+    return f" {_PRETTY_UNITS.get(u, u)}" if u else ""
+
+
+def _fmt(x: float | None) -> str:
+    if x is None:
+        return "?"
+    return f"{x:,.2f}".rstrip("0").rstrip(".")
+
+
+def _range_text(r: LabResult) -> str:
+    if r.ref_low is None and r.ref_high is None:
+        return ""
+    if r.ref_low is not None and r.ref_high is not None:
+        rng = f"{_fmt(r.ref_low)}–{_fmt(r.ref_high)}"
+    elif r.ref_high is not None:
+        rng = f"below {_fmt(r.ref_high)}"
+    else:
+        rng = f"above {_fmt(r.ref_low)}"
+    src = "your lab's range" if r.ref_source == "report" else "typical adult range"
+    return f" ({src}: {rng})"
+
+
+def explain_lab_report(report: LabReport) -> str:
+    if not report.results:
+        return (
+            "I could not find any lab tests I recognise in this document. If it is a photo, "
+            "try a sharper, well-lit, straight-on picture, or type the values in."
+        )
+    out = []
+    n, ab = len(report.results), report.abnormal
+    out.append(f"I found {n} test result{'s' if n != 1 else ''}. "
+               f"{n - len(ab)} {'is' if n - len(ab) == 1 else 'are'} within range and "
+               f"{len(ab)} {'needs' if len(ab) == 1 else 'need'} attention.")
+    if report.critical:
+        names = ", ".join(r.name for r in report.critical)
+        out.append(f"\n**Important:** {names} {'is' if len(report.critical) == 1 else 'are'} far outside the usual "
+                   "range. Please contact your doctor today, or seek urgent care if you feel unwell.")
+    if ab:
+        out.append("\n### Results outside the usual range")
+        for r in sorted(ab, key=lambda r: not r.status.startswith("critical")):
+            unit = pretty_unit(r.unit)
+            cat = f" — {r.category}" if r.category else ""
+            out.append(f"- **{r.name}: {_fmt(r.value)}{unit}** is {_STATUS_WORDS[r.status]}{_range_text(r)}{cat}.")
+            out.append(f"  - *What it is:* {r.what}")
+            out.append(f"  - *What this can mean:* {r.meaning}")
+            if r.unit_assumed:
+                out.append(f"  - *Note:* the unit was unclear, so I assumed{pretty_unit(r.unit)}. Please check this on the report.")
+    normal = [r for r in report.results if not r.abnormal]
+    if normal:
+        out.append("\n### Results within range")
+        for r in normal:
+            unit = pretty_unit(r.unit)
+            cat = f" ({r.category})" if r.category and r.category != "normal" else ""
+            out.append(f"- {r.name}: {_fmt(r.value)}{unit}{cat}")
+    qs = []
+    present = {r.test_id: [a for a in kb.find_lab_test(r.name)["aliases"] if len(a) >= 4] for r in report.results}
+    for r in ab:
+        for q in r.ask:
+            # Don't suggest asking for a test that is already on this report.
+            redundant = any(tid != r.test_id and any(a in q.lower() for a in aliases) for tid, aliases in present.items())
+            if q not in qs and not redundant:
+                qs.append(q)
+    if qs:
+        out.append("\n### Questions you could ask your doctor")
+        out += [f"- {q}" for q in qs[:6]]
+    out.append("\nReference ranges differ between labs, ages and situations (for example pregnancy). "
+               "Your doctor will interpret these results together with your symptoms and history.")
+    return "\n".join(out)

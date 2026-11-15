@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "medilens"
+version = "0.1.0"
+description = "Privacy-first, fully local AI health assistant trained from scratch. Explains lab reports, prescriptions and chest X-rays in plain language. Not a diagnostic tool."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2",
+    "numpy>=1.26",
+    "pillow>=10.1",
+    "cryptography>=42",
+]
+
+[project.optional-dependencies]
+pdf = ["pypdf>=4.0"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+medilens = "medilens.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["medilens*"]
+
+[tool.setuptools.package-data]
+"medilens.knowledge" = ["*.json"]
+"medilens.app" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

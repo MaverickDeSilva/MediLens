@@ -1,0 +1,19 @@
+{
+  "_note": "Plain-language explanations of chest X-ray patterns detected by MediXNet. Only a radiologist or doctor can make a diagnosis from an X-ray.",
+  "findings": {
+    "Atelectasis": {"plain": "Part of a lung may not be fully inflated (partly collapsed).", "detail": "This is common after surgery, with shallow breathing, or when an airway is blocked by mucus. Small areas often improve with deep breathing and movement.", "urgency": "routine"},
+    "Cardiomegaly": {"plain": "The heart shadow may look larger than usual.", "detail": "This can be caused by high blood pressure, heart valve problems, or weakened heart muscle, but it can also be an effect of how the X-ray was taken. An echocardiogram (heart ultrasound) is usually the next step.", "urgency": "soon"},
+    "Effusion": {"plain": "There may be fluid around the lung (pleural effusion).", "detail": "Fluid can collect because of infection, heart failure, kidney or liver conditions, or other causes. Larger amounts can cause breathlessness.", "urgency": "soon"},
+    "Infiltration": {"plain": "There may be hazy areas in the lungs.", "detail": "Hazy shadowing is non-specific: it can be due to infection, fluid or inflammation. Your doctor will interpret it with your symptoms.", "urgency": "soon"},
+    "Mass": {"plain": "There may be a larger spot or lump-like shadow (bigger than 3 cm).", "detail": "Masses have many possible causes, including infections and benign growths, and need to be checked by a doctor, often with a CT scan.", "urgency": "soon"},
+    "Nodule": {"plain": "There may be a small round spot in the lung (smaller than 3 cm).", "detail": "Most small lung nodules are harmless (for example old healed infections), but a doctor should decide whether follow-up imaging is needed.", "urgency": "routine"},
+    "Pneumonia": {"plain": "The pattern may be consistent with a lung infection (pneumonia).", "detail": "Pneumonia is diagnosed using symptoms (fever, cough, breathlessness), examination and tests together, not by the X-ray alone.", "urgency": "soon"},
+    "Pneumothorax": {"plain": "There may be air outside the lung (collapsed lung).", "detail": "A pneumothorax can cause sudden chest pain and breathlessness. If you have these symptoms, this needs urgent medical attention.", "urgency": "urgent"},
+    "Consolidation": {"plain": "Part of the lung may be filled with fluid or inflammation instead of air.", "detail": "This is often seen with pneumonia, but other causes are possible.", "urgency": "soon"},
+    "Edema": {"plain": "There may be extra fluid in the lungs (pulmonary oedema).", "detail": "This is often related to the heart not pumping efficiently, or to kidney problems. Breathlessness, especially when lying flat, should be checked promptly.", "urgency": "urgent"},
+    "Emphysema": {"plain": "The lungs may look over-inflated, which can be seen with emphysema (a type of COPD).", "detail": "Emphysema is most often linked to smoking. Lung function tests confirm it.", "urgency": "routine"},
+    "Fibrosis": {"plain": "There may be scarring in the lungs.", "detail": "Lung scarring can result from old infections or long-term lung conditions. A doctor may suggest lung function tests or a CT scan.", "urgency": "routine"},
+    "Pleural_Thickening": {"plain": "The lining around the lung may be thickened.", "detail": "This is often due to old inflammation or infection, and sometimes past asbestos exposure.", "urgency": "routine"},
+    "Hernia": {"plain": "Part of the stomach may be pushing up into the chest (hiatus hernia).", "detail": "Hiatus hernias are common and often cause no symptoms, though some people get heartburn.", "urgency": "routine"}
+  }
+}

@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+
+# Training data, checkpoints and logs never go into git
+data/*
+!data/README.md
+checkpoints/*
+!checkpoints/README.md
+runs/
+*.pt
+*.bin
+*.npy
+
+# PERSONAL HEALTH DATA - must never be committed
+.medilens/
+vault/
+*.vault
+uploads/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

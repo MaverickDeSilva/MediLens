@@ -1,0 +1,116 @@
+"""Output guardrails applied to anything the language model generates."""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+
+from .. import DISCLAIMER
+from .. import knowledge as kb
+
+
+@lru_cache(maxsize=1)
+def _entity_index() -> tuple[re.Pattern, dict[str, str], dict[str, list[str]]]:
+    """Every lab-test and medicine alias (>= 4 chars) -> entity id."""
+    alias_to_id: dict[str, str] = {}
+    for t in kb.lab_tests():
+        for a in t["aliases"] + [t["name"]]:
+            alias_to_id[a.lower()] = f"lab:{t['id']}"
+    for m in kb.medications():
+        for a in m["aliases"] + [m["name"]]:
+            alias_to_id[a.lower()] = f"med:{m['id']}"
+    alias_to_id = {a: i for a, i in alias_to_id.items() if len(a) >= 4}
+    by_id: dict[str, list[str]] = {}
+    for a, i in alias_to_id.items():
+        by_id.setdefault(i, []).append(a)
+    alts = sorted(alias_to_id, key=len, reverse=True)
+    rx = re.compile(r"(?<![a-z0-9])(" + "|".join(re.escape(a) for a in alts) + r")(?![a-z0-9])")
+    return rx, alias_to_id, by_id
+
+
+def ungrounded_entities(answer: str, reference: str) -> list[str]:
+    """Medicines / lab tests named in a generated answer that appear nowhere in
+    the question or trusted context. Small models sometimes answer about the
+    wrong drug; any such answer is rejected."""
+    rx, alias_to_id, by_id = _entity_index()
+    ref = reference.lower()
+    bad = []
+    for m in rx.finditer(answer.lower()):
+        eid = alias_to_id[m.group(1)]
+        if not any(re.search(rf"(?<![a-z0-9]){re.escape(a)}(?![a-z0-9])", ref) for a in by_id[eid]):
+            bad.append(m.group(1))
+    return sorted(set(bad))
+
+
+def entity_ids(text: str) -> list[str]:
+    """Knowledge-base ids ("lab:hba1c", "med:metformin") of entities named in text."""
+    rx, alias_to_id, _ = _entity_index()
+    return sorted({alias_to_id[m.group(1)] for m in rx.finditer(text.lower())})
+
+
+def unanswered_entities(answer: str, question: str) -> list[str]:
+    """Medicines / lab tests the question asks about that the answer never mentions."""
+    rx, alias_to_id, by_id = _entity_index()
+    ans = answer.lower()
+    missing = []
+    for m in rx.finditer(question.lower()):
+        eid = alias_to_id[m.group(1)]
+        if not any(re.search(rf"(?<![a-z0-9]){re.escape(a)}(?![a-z0-9])", ans) for a in by_id[eid]):
+            missing.append(m.group(1))
+    return sorted(set(missing))
+
+_DOSE_Q = re.compile(
+    r"(how\s+(much|many)\s+.*(take|give|have))"
+    r"|(increase|decrease|double|halve|reduce|change|adjust|skip|stop|lower|raise)\s+(?:[\w-]+\s+){0,3}?"
+    r"(dose|doses|dosage|medicine|medication|tablets?|pills?|insulin)"
+    r"|can\s+i\s+(stop|skip|take\s+(two|2|extra|more|another))",
+    re.I,
+)
+_DIAGNOSIS = re.compile(r"\byou\s+(definitely|certainly|clearly|surely)\s+have\b|\byou\s+have\s+(cancer|tumou?r|leukemia|leukaemia)\b", re.I)
+_DOSE_INSTRUCTION = re.compile(r"\b(take|give|use|increase|decrease|reduce)\b[^.]*\b\d+(\.\d+)?\s*(mg|mcg|g|ml|units?|tablets?|pills?)\b", re.I)
+
+
+def is_dose_question(text: str) -> bool:
+    return bool(_DOSE_Q.search(text))
+
+
+DOSE_NOTICE = (
+    "I can't advise on changing, starting or stopping a medicine or its dose. "
+    "Please ask your doctor or pharmacist; they know your full situation."
+)
+
+
+def _sentences(text: str) -> list[str]:
+    return re.split(r"(?<=[.!?])\s+", text.strip())
+
+
+def filter_generated(reply: str, context: str = "") -> str:
+    """Remove generated sentences that give dose instructions not present in
+    the trusted context, and soften overconfident diagnostic claims."""
+    keep = []
+    for s in _sentences(reply):
+        m = _DOSE_INSTRUCTION.search(s)
+        if m and m.group(0) not in context:
+            nums = re.findall(r"\d+(?:\.\d+)?", m.group(0))
+            if not all(n in context for n in nums):
+                continue
+        if _DIAGNOSIS.search(s):
+            s = _DIAGNOSIS.sub("this could be related to", s)
+        keep.append(s)
+    return " ".join(keep).strip()
+
+
+def looks_degenerate(reply: str) -> bool:
+    """Catch the failure modes of small LMs: empty, very short or looping text."""
+    words = reply.split()
+    if len(words) < 6:
+        return True
+    uniq = len(set(w.lower() for w in words)) / len(words)
+    if uniq < 0.35:
+        return True
+    trigrams = [" ".join(words[i : i + 3]) for i in range(len(words) - 2)]
+    return bool(trigrams) and max(trigrams.count(t) for t in set(trigrams)) > 3
+
+
+def with_disclaimer(text: str) -> str:
+    return f"{text.rstrip()}\n\n_{DISCLAIMER}_"

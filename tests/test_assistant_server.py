@@ -1,0 +1,82 @@
+import base64
+import io
+import json
+import threading
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+from PIL import Image
+
+from medilens.app.server import AppState, make_handler
+from medilens.assistant import MediLensAssistant
+from medilens.config import Settings
+
+
+def settings(tmp_path):
+    s = Settings(home=tmp_path)
+    s.text_model = s.tokenizer = s.xray_model = s.ocr_model = None
+    return s
+
+
+def test_assistant_text_documents(tmp_path):
+    a = MediLensAssistant(settings(tmp_path))
+    r = a.analyse(b"Hemoglobin 10.9 g/dL 12.0-15.5\nLDL 170 mg/dL")
+    assert r.kind == "lab_report" and "Hemoglobin" in r.explanation
+    r = a.analyse(b"Tab Amoxicillin 500mg TDS x 5 days\nParacetamol 500mg SOS")
+    assert r.kind == "prescription" and "Amoxicillin" in r.explanation
+
+
+def test_assistant_without_trained_models_degrades_gracefully(tmp_path):
+    a = MediLensAssistant(settings(tmp_path))
+    buf = io.BytesIO()
+    Image.new("L", (400, 400), 80).save(buf, format="PNG")
+    r = a.analyse(buf.getvalue(), kind="xray")
+    assert "not been trained" in r.explanation
+    ans = a.ask("What does high LDL mean?")
+    assert "LDL" in ans["answer"] and ans["sources"]
+    emerg = a.ask("I have chest pain right now")
+    assert emerg["emergency"] and "emergency" in emerg["answer"].lower()
+    assert emerg["sources"] == []  # emergency statements get only the emergency guidance
+    edu = a.ask("What are the signs of a seizure?")
+    assert edu["emergency"] and "---" in edu["answer"]  # banner + educational answer
+    dose = a.ask("Can I double my metformin dose?")
+    assert "can't advise" in dose["answer"]
+
+
+def _call(port, path, token, body=None, host=None):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method="POST" if body is not None else "GET",
+                                 data=json.dumps(body).encode() if body is not None else None)
+    if token:
+        req.add_header("X-MediLens-Token", token)
+    if host:
+        req.add_header("Host", host)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.loads(r.read() or b"null") if "json" in r.headers.get("Content-Type", "") else None
+    except urllib.error.HTTPError as e:
+        return e.code, None
+
+
+def test_server_security_and_flow(tmp_path):
+    state = AppState(settings(tmp_path))
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), None)
+    port = httpd.server_address[1]
+    httpd.RequestHandlerClass = make_handler(state, port)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        assert _call(port, "/api/status", None)[0] == 401  # no token
+        assert _call(port, "/api/status", "wrong")[0] == 401
+        assert _call(port, "/api/status", state.token, host="evil.example:80")[0] == 403  # DNS rebinding
+        code, st = _call(port, "/api/status", state.token)
+        assert code == 200 and st["unlocked"] is False
+        assert _call(port, "/api/unlock", state.token, {"passphrase": "test passphrase"})[0] == 200
+        data = base64.b64encode(b"Hemoglobin 10.9 g/dL 12.0-15.5").decode()
+        code, res = _call(port, "/api/analyse", state.token, {"data_b64": data, "filename": "r.txt", "save": True})
+        assert code == 200 and res["doc_id"]
+        code, docs = _call(port, "/api/documents", state.token)
+        assert len(docs) == 1
+        code, ans = _call(port, "/api/ask", state.token, {"question": "Why is my hemoglobin low?", "doc_id": res["doc_id"]})
+        assert code == 200 and ans["answer"]
+        assert _call(port, f"/api/documents/{res['doc_id']}/delete", state.token, {})[0] == 200
+    finally:
+        httpd.shutdown()

@@ -1,0 +1,1811 @@
+{
+  "_note": "Typical ADULT reference values compiled from widely used clinical references. Labs differ: the range printed on the person's own report always takes precedence. 'factor'/'offset' convert the canonical unit to another unit: value_in_unit = canonical * factor + offset. Optional 'bands_female'/'bands_male' override 'bands' when the person's sex is known.",
+  "tests": [
+    {
+      "id": "hemoglobin",
+      "name": "Hemoglobin",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "hemoglobin",
+        "haemoglobin",
+        "hb",
+        "hgb",
+        "hb%"
+      ],
+      "canonical_unit": "g/dL",
+      "units": {
+        "g/dL": [
+          1,
+          0
+        ],
+        "g/L": [
+          10,
+          0
+        ],
+        "mmol/L": [
+          0.6206,
+          0
+        ]
+      },
+      "range": {
+        "male": [
+          13.5,
+          17.5
+        ],
+        "female": [
+          12.0,
+          15.5
+        ],
+        "any": [
+          12.0,
+          17.5
+        ]
+      },
+      "critical": {
+        "low": 7.0,
+        "high": 20.0
+      },
+      "what": "Hemoglobin is the protein in red blood cells that carries oxygen from your lungs to the rest of your body.",
+      "low": "A low level is called anaemia. Common reasons include low iron, low vitamin B12 or folate, blood loss (for example heavy periods), long-term illness, or kidney disease. It can cause tiredness, breathlessness and pale skin.",
+      "high": "A high level can happen with dehydration, smoking, living at high altitude, some lung or heart conditions, or (rarely) a bone-marrow condition.",
+      "ask": [
+        "What is the likely cause of my hemoglobin level?",
+        "Do I need iron, B12 or folate tests?"
+      ]
+    },
+    {
+      "id": "wbc",
+      "name": "White Blood Cell Count (WBC)",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "wbc",
+        "white blood cells",
+        "white blood cell count",
+        "total leucocyte count",
+        "total leukocyte count",
+        "tlc",
+        "total wbc count",
+        "leucocytes",
+        "leukocytes",
+        "total count"
+      ],
+      "canonical_unit": "x10^9/L",
+      "units": {
+        "x10^9/L": [
+          1,
+          0
+        ],
+        "x10^3/uL": [
+          1,
+          0
+        ],
+        "cells/uL": [
+          1000,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          4.0,
+          11.0
+        ]
+      },
+      "critical": {
+        "low": 2.0,
+        "high": 30.0
+      },
+      "what": "White blood cells are your immune system's defenders against infection.",
+      "low": "A low count can follow some viral infections (including dengue), certain medicines, vitamin deficiencies, autoimmune conditions or bone-marrow problems. Very low counts raise infection risk.",
+      "high": "A high count most often means your body is fighting an infection or inflammation. Stress, smoking, steroid medicines and, less commonly, blood disorders can also raise it.",
+      "ask": [
+        "Could an infection explain this?",
+        "Should the test be repeated?"
+      ]
+    },
+    {
+      "id": "rbc",
+      "name": "Red Blood Cell Count (RBC)",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "rbc",
+        "red blood cells",
+        "red blood cell count",
+        "rbc count",
+        "erythrocytes",
+        "total rbc count"
+      ],
+      "canonical_unit": "x10^12/L",
+      "units": {
+        "x10^12/L": [
+          1,
+          0
+        ],
+        "x10^6/uL": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "male": [
+          4.5,
+          5.9
+        ],
+        "female": [
+          4.1,
+          5.1
+        ],
+        "any": [
+          4.1,
+          5.9
+        ]
+      },
+      "what": "This counts how many red blood cells (the oxygen-carrying cells) are in your blood.",
+      "low": "A low count usually goes together with anaemia (see hemoglobin).",
+      "high": "A high count can be due to dehydration, smoking, lung or heart conditions, or a bone-marrow condition. Some people with thalassaemia trait have a high count with small cells.",
+      "ask": [
+        "Is my RBC result consistent with my hemoglobin?"
+      ]
+    },
+    {
+      "id": "hematocrit",
+      "name": "Hematocrit (PCV)",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "hematocrit",
+        "haematocrit",
+        "hct",
+        "pcv",
+        "packed cell volume"
+      ],
+      "canonical_unit": "%",
+      "units": {
+        "%": [
+          1,
+          0
+        ],
+        "L/L": [
+          0.01,
+          0
+        ]
+      },
+      "range": {
+        "male": [
+          41,
+          53
+        ],
+        "female": [
+          36,
+          46
+        ],
+        "any": [
+          36,
+          53
+        ]
+      },
+      "what": "Hematocrit is the percentage of your blood made up of red blood cells.",
+      "low": "Low values usually mean anaemia or blood loss.",
+      "high": "High values often mean dehydration. In dengue fever, a rising hematocrit can be an important warning sign that doctors watch closely.",
+      "ask": [
+        "Does my hematocrit need to be rechecked?"
+      ]
+    },
+    {
+      "id": "mcv",
+      "name": "Mean Corpuscular Volume (MCV)",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "mcv",
+        "mean corpuscular volume",
+        "mean cell volume"
+      ],
+      "canonical_unit": "fL",
+      "units": {
+        "fL": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          80,
+          100
+        ]
+      },
+      "what": "MCV is the average size of your red blood cells.",
+      "low": "Small red cells are most often due to iron deficiency or thalassaemia trait.",
+      "high": "Large red cells can be due to low vitamin B12 or folate, alcohol use, liver disease, an underactive thyroid or some medicines.",
+      "ask": [
+        "Could iron, B12 or thalassaemia explain my cell size?"
+      ]
+    },
+    {
+      "id": "mch",
+      "name": "Mean Corpuscular Hemoglobin (MCH)",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "mch",
+        "mean corpuscular hemoglobin",
+        "mean cell hemoglobin"
+      ],
+      "canonical_unit": "pg",
+      "units": {
+        "pg": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          27,
+          33
+        ]
+      },
+      "what": "MCH is the average amount of hemoglobin inside each red blood cell.",
+      "low": "Usually low in the same situations as a low MCV, such as iron deficiency.",
+      "high": "Usually high in the same situations as a high MCV, such as low B12 or folate.",
+      "ask": []
+    },
+    {
+      "id": "mchc",
+      "name": "Mean Corpuscular Hemoglobin Concentration (MCHC)",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "mchc",
+        "mean corpuscular hemoglobin concentration"
+      ],
+      "canonical_unit": "g/dL",
+      "units": {
+        "g/dL": [
+          1,
+          0
+        ],
+        "g/L": [
+          10,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          32,
+          36
+        ]
+      },
+      "what": "MCHC is how concentrated the hemoglobin is inside your red blood cells.",
+      "low": "Often low with iron deficiency.",
+      "high": "Uncommon; can occur with some inherited red-cell conditions or be a lab artefact.",
+      "ask": []
+    },
+    {
+      "id": "platelets",
+      "name": "Platelet Count",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "platelets",
+        "platelet count",
+        "plt",
+        "platelet",
+        "thrombocytes"
+      ],
+      "canonical_unit": "x10^9/L",
+      "units": {
+        "x10^9/L": [
+          1,
+          0
+        ],
+        "x10^3/uL": [
+          1,
+          0
+        ],
+        "cells/uL": [
+          1000,
+          0
+        ],
+        "lakhs/cumm": [
+          0.01,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          150,
+          400
+        ]
+      },
+      "critical": {
+        "low": 20,
+        "high": 1000
+      },
+      "what": "Platelets are tiny cell fragments that help your blood clot and stop bleeding.",
+      "low": "A low count can happen with viral infections (dengue is a common cause in tropical regions), some medicines, liver disease, immune conditions or bone-marrow problems. Watch for unusual bruising, bleeding gums or nosebleeds.",
+      "high": "A high count is often a temporary reaction to infection, inflammation, iron deficiency or recent surgery. Rarely it is due to a bone-marrow condition.",
+      "ask": [
+        "How often should my platelets be rechecked?",
+        "Should I avoid any medicines like aspirin or ibuprofen?"
+      ]
+    },
+    {
+      "id": "neutrophils",
+      "name": "Neutrophils",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "neutrophils",
+        "neutrophil",
+        "neutrophils %",
+        "polymorphs",
+        "neut",
+        "segmented neutrophils"
+      ],
+      "canonical_unit": "%",
+      "units": {
+        "%": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          40,
+          75
+        ]
+      },
+      "what": "Neutrophils are the most common white blood cells and the first to fight bacterial infections.",
+      "low": "Low neutrophils can follow viral infections, some medicines (including chemotherapy) or bone-marrow problems, and increase infection risk.",
+      "high": "High neutrophils usually suggest a bacterial infection, inflammation, stress or steroid medicines.",
+      "ask": []
+    },
+    {
+      "id": "lymphocytes",
+      "name": "Lymphocytes",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "lymphocytes",
+        "lymphocyte",
+        "lymphocytes %",
+        "lymph"
+      ],
+      "canonical_unit": "%",
+      "units": {
+        "%": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          20,
+          45
+        ]
+      },
+      "what": "Lymphocytes are white blood cells that fight viruses and make antibodies.",
+      "low": "Low lymphocytes can happen during acute illness, with steroid medicines, or with conditions that weaken immunity.",
+      "high": "High lymphocytes are common with viral infections; rarely they point to a blood condition.",
+      "ask": []
+    },
+    {
+      "id": "eosinophils",
+      "name": "Eosinophils",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "eosinophils",
+        "eosinophil",
+        "eosinophils %",
+        "eos"
+      ],
+      "canonical_unit": "%",
+      "units": {
+        "%": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          1,
+          6
+        ]
+      },
+      "what": "Eosinophils are white blood cells involved in allergies and fighting parasites.",
+      "low": "A low value is usually not a concern.",
+      "high": "High values are often due to allergies, asthma, eczema or worm (parasite) infections.",
+      "ask": [
+        "Could allergies or a parasite infection explain this?"
+      ]
+    },
+    {
+      "id": "monocytes",
+      "name": "Monocytes",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "monocytes",
+        "monocyte",
+        "monocytes %",
+        "mono"
+      ],
+      "canonical_unit": "%",
+      "units": {
+        "%": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          2,
+          10
+        ]
+      },
+      "what": "Monocytes are white blood cells that clean up damaged cells and fight some infections.",
+      "low": "A low value on its own is rarely significant.",
+      "high": "High values can occur during recovery from infection or with long-term inflammation.",
+      "ask": []
+    },
+    {
+      "id": "esr",
+      "name": "Erythrocyte Sedimentation Rate (ESR)",
+      "panel": "Inflammation",
+      "aliases": [
+        "esr",
+        "erythrocyte sedimentation rate",
+        "sed rate"
+      ],
+      "canonical_unit": "mm/hr",
+      "units": {
+        "mm/hr": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "male": [
+          0,
+          15
+        ],
+        "female": [
+          0,
+          20
+        ],
+        "any": [
+          0,
+          20
+        ]
+      },
+      "what": "ESR is a general, non-specific marker of inflammation in the body. It naturally rises a little with age.",
+      "low": "A low ESR is normal.",
+      "high": "A raised ESR can be caused by infections, inflammatory or autoimmune conditions, anaemia, pregnancy or older age. It does not tell where the inflammation is.",
+      "ask": [
+        "What could be causing inflammation?"
+      ]
+    },
+    {
+      "id": "crp",
+      "name": "C-Reactive Protein (CRP)",
+      "panel": "Inflammation",
+      "aliases": [
+        "crp",
+        "c-reactive protein",
+        "c reactive protein"
+      ],
+      "canonical_unit": "mg/L",
+      "units": {
+        "mg/L": [
+          1,
+          0
+        ],
+        "mg/dL": [
+          0.1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          0,
+          5
+        ]
+      },
+      "what": "CRP is a protein made by the liver that rises quickly when there is inflammation or infection.",
+      "low": "A low CRP is normal.",
+      "high": "A raised CRP suggests infection or inflammation. Very high values often point to a bacterial infection, but your doctor will interpret it with your symptoms.",
+      "ask": [
+        "Do I need treatment for an infection?"
+      ]
+    },
+    {
+      "id": "fasting_glucose",
+      "name": "Fasting Blood Glucose",
+      "panel": "Diabetes",
+      "aliases": [
+        "fasting blood glucose",
+        "fasting glucose",
+        "fbs",
+        "fbg",
+        "fasting blood sugar",
+        "fasting plasma glucose",
+        "fpg",
+        "glucose fasting",
+        "glucose (fasting)"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "mmol/L": [
+          0.0555,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          70,
+          99
+        ]
+      },
+      "bands": [
+        {
+          "below": 70,
+          "status": "low",
+          "label": "below normal (low blood sugar)"
+        },
+        {
+          "below": 100,
+          "status": "normal",
+          "label": "normal"
+        },
+        {
+          "below": 126,
+          "status": "borderline",
+          "label": "in the prediabetes range"
+        },
+        {
+          "below": null,
+          "status": "high",
+          "label": "in the diabetes range (diabetes is confirmed only with repeat testing)"
+        }
+      ],
+      "critical": {
+        "low": 54,
+        "high": 400
+      },
+      "what": "This measures the sugar (glucose) in your blood after not eating for at least 8 hours.",
+      "low": "Low blood sugar can cause shakiness, sweating and confusion. It is most common in people taking diabetes medicines.",
+      "high": "A high fasting sugar can mean prediabetes or diabetes. Stress, illness and some medicines (such as steroids) can also raise it.",
+      "ask": [
+        "Should I get an HbA1c test?",
+        "What lifestyle changes would help my blood sugar?"
+      ]
+    },
+    {
+      "id": "random_glucose",
+      "name": "Random Blood Glucose",
+      "panel": "Diabetes",
+      "aliases": [
+        "random blood glucose",
+        "random blood sugar",
+        "rbs",
+        "rbg",
+        "random glucose",
+        "glucose random",
+        "glucose (random)"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "mmol/L": [
+          0.0555,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          70,
+          139
+        ]
+      },
+      "bands": [
+        {
+          "below": 70,
+          "status": "low",
+          "label": "below normal (low blood sugar)"
+        },
+        {
+          "below": 140,
+          "status": "normal",
+          "label": "normal"
+        },
+        {
+          "below": 200,
+          "status": "borderline",
+          "label": "higher than usual"
+        },
+        {
+          "below": null,
+          "status": "high",
+          "label": "high (with symptoms, this can indicate diabetes)"
+        }
+      ],
+      "critical": {
+        "low": 54,
+        "high": 400
+      },
+      "what": "This measures your blood sugar at any time of day, regardless of when you last ate.",
+      "low": "Low blood sugar can cause shakiness, sweating and confusion.",
+      "high": "A high random sugar, especially with thirst, frequent urination or weight loss, can be a sign of diabetes.",
+      "ask": [
+        "Do I need a fasting glucose or HbA1c test?"
+      ]
+    },
+    {
+      "id": "hba1c",
+      "name": "HbA1c (Glycated Hemoglobin)",
+      "panel": "Diabetes",
+      "aliases": [
+        "hba1c",
+        "hb a1c",
+        "a1c",
+        "glycated hemoglobin",
+        "glycosylated hemoglobin",
+        "glycated haemoglobin",
+        "glycohemoglobin"
+      ],
+      "canonical_unit": "%",
+      "units": {
+        "%": [
+          1,
+          0
+        ],
+        "mmol/mol": [
+          10.929,
+          -23.497
+        ]
+      },
+      "range": {
+        "any": [
+          4.0,
+          5.6
+        ]
+      },
+      "bands": [
+        {
+          "below": 5.7,
+          "status": "normal",
+          "label": "normal"
+        },
+        {
+          "below": 6.5,
+          "status": "borderline",
+          "label": "in the prediabetes range"
+        },
+        {
+          "below": null,
+          "status": "high",
+          "label": "in the diabetes range"
+        }
+      ],
+      "what": "HbA1c shows your average blood sugar over the past 2 to 3 months.",
+      "low": "A low HbA1c is usually not a concern, though some blood conditions can affect the result.",
+      "high": "A higher HbA1c means blood sugar has been high on average. For people already treated for diabetes, many doctors aim for below about 7%, but targets are personal.",
+      "ask": [
+        "What HbA1c target is right for me?",
+        "How often should I repeat this test?"
+      ]
+    },
+    {
+      "id": "total_cholesterol",
+      "name": "Total Cholesterol",
+      "panel": "Lipid Profile",
+      "aliases": [
+        "total cholesterol",
+        "cholesterol",
+        "cholesterol total",
+        "serum cholesterol",
+        "t. cholesterol",
+        "tc"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "mmol/L": [
+          0.02586,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          0,
+          199
+        ]
+      },
+      "bands": [
+        {
+          "below": 200,
+          "status": "normal",
+          "label": "desirable"
+        },
+        {
+          "below": 240,
+          "status": "borderline",
+          "label": "borderline high"
+        },
+        {
+          "below": null,
+          "status": "high",
+          "label": "high"
+        }
+      ],
+      "what": "Total cholesterol is all the cholesterol (a fatty substance) in your blood.",
+      "low": "Low cholesterol is usually fine.",
+      "high": "High cholesterol over many years can narrow blood vessels and raise the risk of heart attack and stroke. Diet, exercise, weight, genetics and medicines all play a part.",
+      "ask": [
+        "What is my overall heart risk?",
+        "Do I need treatment or just lifestyle changes?"
+      ]
+    },
+    {
+      "id": "ldl",
+      "name": "LDL Cholesterol",
+      "panel": "Lipid Profile",
+      "aliases": [
+        "ldl",
+        "ldl cholesterol",
+        "ldl-c",
+        "ldl-cholesterol",
+        "low density lipoprotein",
+        "ldl direct",
+        "ldl (calculated)"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "mmol/L": [
+          0.02586,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          0,
+          99
+        ]
+      },
+      "bands": [
+        {
+          "below": 100,
+          "status": "normal",
+          "label": "optimal"
+        },
+        {
+          "below": 130,
+          "status": "normal",
+          "label": "near optimal"
+        },
+        {
+          "below": 160,
+          "status": "borderline",
+          "label": "borderline high"
+        },
+        {
+          "below": 190,
+          "status": "high",
+          "label": "high"
+        },
+        {
+          "below": null,
+          "status": "high",
+          "label": "very high"
+        }
+      ],
+      "what": "LDL is often called 'bad' cholesterol because high levels build up in artery walls.",
+      "low": "Low LDL is generally good.",
+      "high": "High LDL raises the risk of heart disease and stroke. People with diabetes or heart disease are often advised to keep it lower than others.",
+      "ask": [
+        "What LDL target is right for me?"
+      ]
+    },
+    {
+      "id": "hdl",
+      "name": "HDL Cholesterol",
+      "panel": "Lipid Profile",
+      "aliases": [
+        "hdl",
+        "hdl cholesterol",
+        "hdl-c",
+        "hdl-cholesterol",
+        "high density lipoprotein",
+        "hdl direct"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "mmol/L": [
+          0.02586,
+          0
+        ]
+      },
+      "range": {
+        "male": [
+          40,
+          100
+        ],
+        "female": [
+          50,
+          100
+        ],
+        "any": [
+          40,
+          100
+        ]
+      },
+      "bands": [
+        {
+          "below": 40,
+          "status": "low",
+          "label": "low (less protective)"
+        },
+        {
+          "below": 60,
+          "status": "normal",
+          "label": "acceptable"
+        },
+        {
+          "below": null,
+          "status": "normal",
+          "label": "good (protective)"
+        }
+      ],
+      "what": "HDL is often called 'good' cholesterol because it helps remove cholesterol from the blood.",
+      "low": "Low HDL is linked with higher heart risk. Regular exercise, not smoking and a healthy weight can help raise it.",
+      "high": "Higher HDL is usually considered protective.",
+      "ask": [],
+      "bands_female": [
+        {
+          "below": 50,
+          "status": "low",
+          "label": "low for women (less protective)"
+        },
+        {
+          "below": 60,
+          "status": "normal",
+          "label": "acceptable"
+        },
+        {
+          "below": null,
+          "status": "normal",
+          "label": "good (protective)"
+        }
+      ]
+    },
+    {
+      "id": "triglycerides",
+      "name": "Triglycerides",
+      "panel": "Lipid Profile",
+      "aliases": [
+        "triglycerides",
+        "triglyceride",
+        "tg",
+        "trigs",
+        "serum triglycerides"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "mmol/L": [
+          0.01129,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          0,
+          149
+        ]
+      },
+      "bands": [
+        {
+          "below": 150,
+          "status": "normal",
+          "label": "normal"
+        },
+        {
+          "below": 200,
+          "status": "borderline",
+          "label": "borderline high"
+        },
+        {
+          "below": 500,
+          "status": "high",
+          "label": "high"
+        },
+        {
+          "below": null,
+          "status": "high",
+          "label": "very high (can affect the pancreas)"
+        }
+      ],
+      "what": "Triglycerides are a type of fat in the blood that the body uses for energy.",
+      "low": "Low triglycerides are usually fine.",
+      "high": "High triglycerides are linked to sugary and fatty foods, alcohol, excess weight, diabetes and some medicines. Very high levels can inflame the pancreas.",
+      "ask": [
+        "Was this test done fasting?"
+      ]
+    },
+    {
+      "id": "creatinine",
+      "name": "Serum Creatinine",
+      "panel": "Kidney Function",
+      "aliases": [
+        "creatinine",
+        "serum creatinine",
+        "s. creatinine",
+        "creat",
+        "cr",
+        "s.creatinine"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "umol/L": [
+          88.4,
+          0
+        ]
+      },
+      "range": {
+        "male": [
+          0.7,
+          1.3
+        ],
+        "female": [
+          0.6,
+          1.1
+        ],
+        "any": [
+          0.6,
+          1.3
+        ]
+      },
+      "what": "Creatinine is a waste product from muscles that healthy kidneys filter out of the blood. It is a key measure of kidney function.",
+      "low": "Low creatinine is usually not a concern and can reflect low muscle mass.",
+      "high": "High creatinine can mean the kidneys are not filtering as well as they should. Dehydration, some medicines, high muscle mass or high meat intake can also raise it.",
+      "ask": [
+        "What is my eGFR?",
+        "Are any of my medicines hard on the kidneys?"
+      ]
+    },
+    {
+      "id": "egfr",
+      "name": "Estimated GFR (eGFR)",
+      "panel": "Kidney Function",
+      "aliases": [
+        "egfr",
+        "estimated gfr",
+        "gfr",
+        "estimated glomerular filtration rate"
+      ],
+      "canonical_unit": "mL/min/1.73m2",
+      "units": {
+        "mL/min/1.73m2": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          90,
+          200
+        ]
+      },
+      "bands": [
+        {
+          "below": 15,
+          "status": "critical_low",
+          "label": "in the kidney failure range"
+        },
+        {
+          "below": 30,
+          "status": "low",
+          "label": "severely reduced"
+        },
+        {
+          "below": 45,
+          "status": "low",
+          "label": "moderately to severely reduced"
+        },
+        {
+          "below": 60,
+          "status": "low",
+          "label": "mildly to moderately reduced"
+        },
+        {
+          "below": 90,
+          "status": "borderline",
+          "label": "mildly reduced (often normal for older adults)"
+        },
+        {
+          "below": null,
+          "status": "normal",
+          "label": "normal"
+        }
+      ],
+      "what": "eGFR estimates how much blood your kidneys filter each minute. Higher is better.",
+      "low": "A low eGFR means reduced kidney function. Chronic kidney disease is diagnosed only if it stays low for 3 months or more.",
+      "high": "A normal or high eGFR means the kidneys are filtering well.",
+      "ask": [
+        "Should this be repeated in 3 months?",
+        "Do any of my medicine doses need adjusting for my kidneys?"
+      ]
+    },
+    {
+      "id": "urea",
+      "name": "Blood Urea",
+      "panel": "Kidney Function",
+      "aliases": [
+        "urea",
+        "blood urea",
+        "serum urea",
+        "s. urea"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "mmol/L": [
+          0.1665,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          15,
+          45
+        ]
+      },
+      "what": "Urea is a waste product made when the body breaks down protein; the kidneys remove it.",
+      "low": "Low urea can be seen with a low-protein diet or liver problems and is often not significant.",
+      "high": "High urea can be due to dehydration, a high-protein diet, bleeding in the gut or reduced kidney function.",
+      "ask": []
+    },
+    {
+      "id": "bun",
+      "name": "Blood Urea Nitrogen (BUN)",
+      "panel": "Kidney Function",
+      "aliases": [
+        "bun",
+        "blood urea nitrogen",
+        "urea nitrogen"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "mmol/L": [
+          0.357,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          7,
+          20
+        ]
+      },
+      "what": "BUN measures the nitrogen from urea, a waste product filtered by the kidneys.",
+      "low": "Low BUN is usually not significant.",
+      "high": "High BUN can be due to dehydration, high protein intake, bleeding in the gut or reduced kidney function.",
+      "ask": []
+    },
+    {
+      "id": "uric_acid",
+      "name": "Uric Acid",
+      "panel": "Kidney Function",
+      "aliases": [
+        "uric acid",
+        "serum uric acid",
+        "s. uric acid",
+        "urate"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "umol/L": [
+          59.48,
+          0
+        ]
+      },
+      "range": {
+        "male": [
+          3.4,
+          7.0
+        ],
+        "female": [
+          2.4,
+          6.0
+        ],
+        "any": [
+          2.4,
+          7.0
+        ]
+      },
+      "what": "Uric acid is a waste product from the breakdown of purines (found in red meat, seafood, alcohol).",
+      "low": "Low uric acid is rarely a concern.",
+      "high": "High uric acid can cause gout (painful swollen joints) and kidney stones. Diet, alcohol, kidney function and some medicines affect it.",
+      "ask": [
+        "Do I need to change my diet?"
+      ]
+    },
+    {
+      "id": "sodium",
+      "name": "Sodium",
+      "panel": "Electrolytes",
+      "aliases": [
+        "sodium",
+        "na",
+        "na+",
+        "serum sodium",
+        "s. sodium"
+      ],
+      "canonical_unit": "mmol/L",
+      "units": {
+        "mmol/L": [
+          1,
+          0
+        ],
+        "mEq/L": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          135,
+          145
+        ]
+      },
+      "critical": {
+        "low": 120,
+        "high": 160
+      },
+      "what": "Sodium is a salt that controls the balance of water in your body and helps nerves and muscles work.",
+      "low": "Low sodium can be caused by drinking a lot of water, vomiting or diarrhoea, some medicines (such as water tablets), or heart, liver or kidney problems. Severe cases cause confusion.",
+      "high": "High sodium usually means dehydration (not drinking enough or losing water).",
+      "ask": [
+        "Could any of my medicines affect my sodium?"
+      ]
+    },
+    {
+      "id": "potassium",
+      "name": "Potassium",
+      "panel": "Electrolytes",
+      "aliases": [
+        "potassium",
+        "k",
+        "k+",
+        "serum potassium",
+        "s. potassium"
+      ],
+      "canonical_unit": "mmol/L",
+      "units": {
+        "mmol/L": [
+          1,
+          0
+        ],
+        "mEq/L": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          3.5,
+          5.1
+        ]
+      },
+      "critical": {
+        "low": 2.8,
+        "high": 6.2
+      },
+      "what": "Potassium is a mineral essential for your heart rhythm, nerves and muscles.",
+      "low": "Low potassium can result from vomiting, diarrhoea or water tablets. It can cause weakness, cramps and heart rhythm problems.",
+      "high": "High potassium can be due to kidney problems or some blood pressure medicines. It can affect heart rhythm, so it needs prompt medical review. (A sample that sat too long can also falsely show a high value.)",
+      "ask": [
+        "Does this need to be rechecked soon?"
+      ]
+    },
+    {
+      "id": "chloride",
+      "name": "Chloride",
+      "panel": "Electrolytes",
+      "aliases": [
+        "chloride",
+        "cl",
+        "cl-",
+        "serum chloride"
+      ],
+      "canonical_unit": "mmol/L",
+      "units": {
+        "mmol/L": [
+          1,
+          0
+        ],
+        "mEq/L": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          98,
+          107
+        ]
+      },
+      "what": "Chloride is a salt that works with sodium to balance fluids and acidity in the body.",
+      "low": "Low chloride can occur with prolonged vomiting or some medicines.",
+      "high": "High chloride is often due to dehydration or diarrhoea.",
+      "ask": []
+    },
+    {
+      "id": "calcium",
+      "name": "Calcium",
+      "panel": "Electrolytes",
+      "aliases": [
+        "calcium",
+        "ca",
+        "serum calcium",
+        "total calcium",
+        "s. calcium"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "mmol/L": [
+          0.2495,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          8.5,
+          10.5
+        ]
+      },
+      "critical": {
+        "low": 7.0,
+        "high": 13.0
+      },
+      "what": "Calcium is needed for strong bones, muscle movement, nerves and heart rhythm.",
+      "low": "Low calcium can be due to low vitamin D, low albumin, kidney problems or problems with the parathyroid glands.",
+      "high": "High calcium can be due to overactive parathyroid glands, too much vitamin D or calcium supplements, or other conditions that need investigation.",
+      "ask": [
+        "Should my vitamin D or parathyroid hormone be checked?"
+      ]
+    },
+    {
+      "id": "alt",
+      "name": "ALT (SGPT)",
+      "panel": "Liver Function",
+      "aliases": [
+        "alt",
+        "sgpt",
+        "alanine aminotransferase",
+        "alanine transaminase",
+        "alt (sgpt)",
+        "sgpt (alt)"
+      ],
+      "canonical_unit": "U/L",
+      "units": {
+        "U/L": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          7,
+          55
+        ]
+      },
+      "what": "ALT is an enzyme found mainly in the liver. When liver cells are irritated or damaged, ALT leaks into the blood.",
+      "low": "Low ALT is normal.",
+      "high": "A raised ALT can be caused by fatty liver, alcohol, viral hepatitis, some medicines (including high doses of paracetamol) or muscle injury.",
+      "ask": [
+        "Do I need tests for hepatitis or a liver scan?",
+        "Could any medicine I take affect my liver?"
+      ]
+    },
+    {
+      "id": "ast",
+      "name": "AST (SGOT)",
+      "panel": "Liver Function",
+      "aliases": [
+        "ast",
+        "sgot",
+        "aspartate aminotransferase",
+        "aspartate transaminase",
+        "ast (sgot)",
+        "sgot (ast)"
+      ],
+      "canonical_unit": "U/L",
+      "units": {
+        "U/L": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          8,
+          48
+        ]
+      },
+      "what": "AST is an enzyme found in the liver, heart and muscles.",
+      "low": "Low AST is normal.",
+      "high": "A raised AST can come from liver irritation (fatty liver, alcohol, hepatitis, medicines) or from muscle injury, including hard exercise.",
+      "ask": []
+    },
+    {
+      "id": "alp",
+      "name": "Alkaline Phosphatase (ALP)",
+      "panel": "Liver Function",
+      "aliases": [
+        "alp",
+        "alkaline phosphatase",
+        "alk phos",
+        "alk. phosphatase",
+        "s. alkaline phosphatase"
+      ],
+      "canonical_unit": "U/L",
+      "units": {
+        "U/L": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          40,
+          130
+        ]
+      },
+      "what": "ALP is an enzyme found in the liver, bile ducts and bones.",
+      "low": "Low ALP is uncommon and usually not significant.",
+      "high": "High ALP can come from bile duct blockage, liver conditions or bone activity. It is normally higher in growing children, teenagers and in pregnancy.",
+      "ask": []
+    },
+    {
+      "id": "ggt",
+      "name": "Gamma-GT (GGT)",
+      "panel": "Liver Function",
+      "aliases": [
+        "ggt",
+        "gamma gt",
+        "gamma-gt",
+        "ggtp",
+        "gamma glutamyl transferase",
+        "gamma-glutamyl transferase"
+      ],
+      "canonical_unit": "U/L",
+      "units": {
+        "U/L": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "male": [
+          8,
+          61
+        ],
+        "female": [
+          5,
+          36
+        ],
+        "any": [
+          5,
+          61
+        ]
+      },
+      "what": "GGT is a liver enzyme that is sensitive to bile duct problems and alcohol.",
+      "low": "Low GGT is normal.",
+      "high": "A raised GGT is often linked with alcohol use, fatty liver, bile duct problems or some medicines.",
+      "ask": []
+    },
+    {
+      "id": "bilirubin_total",
+      "name": "Total Bilirubin",
+      "panel": "Liver Function",
+      "aliases": [
+        "total bilirubin",
+        "bilirubin total",
+        "bilirubin",
+        "t. bilirubin",
+        "tbil",
+        "serum bilirubin",
+        "s. bilirubin (total)"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "umol/L": [
+          17.1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          0.1,
+          1.2
+        ]
+      },
+      "what": "Bilirubin is a yellow pigment made when old red blood cells are broken down; the liver clears it.",
+      "low": "Low bilirubin is normal.",
+      "high": "High bilirubin can cause yellow skin or eyes (jaundice). Causes include liver conditions, bile duct blockage, breakdown of red blood cells, or a common harmless condition called Gilbert's syndrome.",
+      "ask": [
+        "Is this direct or indirect bilirubin?"
+      ]
+    },
+    {
+      "id": "bilirubin_direct",
+      "name": "Direct Bilirubin",
+      "panel": "Liver Function",
+      "aliases": [
+        "direct bilirubin",
+        "bilirubin direct",
+        "conjugated bilirubin",
+        "d. bilirubin",
+        "dbil"
+      ],
+      "canonical_unit": "mg/dL",
+      "units": {
+        "mg/dL": [
+          1,
+          0
+        ],
+        "umol/L": [
+          17.1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          0.0,
+          0.3
+        ]
+      },
+      "what": "Direct bilirubin is the part of bilirubin that the liver has already processed.",
+      "low": "Low values are normal.",
+      "high": "A raised direct bilirubin points more towards liver or bile duct problems.",
+      "ask": []
+    },
+    {
+      "id": "albumin",
+      "name": "Albumin",
+      "panel": "Liver Function",
+      "aliases": [
+        "albumin",
+        "serum albumin",
+        "alb",
+        "s. albumin"
+      ],
+      "canonical_unit": "g/dL",
+      "units": {
+        "g/dL": [
+          1,
+          0
+        ],
+        "g/L": [
+          10,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          3.5,
+          5.0
+        ]
+      },
+      "what": "Albumin is the main protein made by the liver; it keeps fluid inside blood vessels and carries substances around the body.",
+      "low": "Low albumin can be due to poor nutrition, liver disease, kidney disease (protein lost in urine) or long-term illness.",
+      "high": "High albumin usually means dehydration.",
+      "ask": []
+    },
+    {
+      "id": "total_protein",
+      "name": "Total Protein",
+      "panel": "Liver Function",
+      "aliases": [
+        "total protein",
+        "protein total",
+        "serum protein",
+        "s. total protein",
+        "tp"
+      ],
+      "canonical_unit": "g/dL",
+      "units": {
+        "g/dL": [
+          1,
+          0
+        ],
+        "g/L": [
+          10,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          6.0,
+          8.3
+        ]
+      },
+      "what": "Total protein measures albumin plus other proteins such as antibodies.",
+      "low": "Low total protein can be due to poor nutrition, liver or kidney disease.",
+      "high": "High total protein can occur with dehydration, long-term inflammation or (rarely) a blood condition.",
+      "ask": []
+    },
+    {
+      "id": "tsh",
+      "name": "Thyroid Stimulating Hormone (TSH)",
+      "panel": "Thyroid",
+      "aliases": [
+        "tsh",
+        "thyroid stimulating hormone",
+        "thyrotropin",
+        "s. tsh",
+        "tsh (ultrasensitive)"
+      ],
+      "canonical_unit": "mIU/L",
+      "units": {
+        "mIU/L": [
+          1,
+          0
+        ],
+        "uIU/mL": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          0.4,
+          4.0
+        ]
+      },
+      "what": "TSH is a hormone from the brain's pituitary gland that tells the thyroid how hard to work. It moves in the opposite direction to thyroid activity.",
+      "low": "A low TSH usually means the thyroid is overactive (hyperthyroidism), or thyroid medicine dose may be high. Symptoms can include weight loss, fast heartbeat and feeling hot.",
+      "high": "A high TSH usually means the thyroid is underactive (hypothyroidism). Symptoms can include tiredness, weight gain, feeling cold and constipation.",
+      "ask": [
+        "Should my free T4 be checked?",
+        "Does my thyroid medicine dose need review?"
+      ]
+    },
+    {
+      "id": "free_t4",
+      "name": "Free T4",
+      "panel": "Thyroid",
+      "aliases": [
+        "free t4",
+        "ft4",
+        "free thyroxine",
+        "t4 free"
+      ],
+      "canonical_unit": "ng/dL",
+      "units": {
+        "ng/dL": [
+          1,
+          0
+        ],
+        "pmol/L": [
+          12.87,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          0.8,
+          1.8
+        ]
+      },
+      "what": "Free T4 is the main hormone made by the thyroid gland, which controls your metabolism.",
+      "low": "Low free T4, usually with high TSH, suggests an underactive thyroid.",
+      "high": "High free T4, usually with low TSH, suggests an overactive thyroid.",
+      "ask": []
+    },
+    {
+      "id": "vitamin_d",
+      "name": "Vitamin D (25-OH)",
+      "panel": "Vitamins",
+      "aliases": [
+        "vitamin d",
+        "25-oh vitamin d",
+        "25 hydroxy vitamin d",
+        "25(oh)d",
+        "vit d",
+        "vitamin d3",
+        "25-hydroxyvitamin d",
+        "vitamin d total"
+      ],
+      "canonical_unit": "ng/mL",
+      "units": {
+        "ng/mL": [
+          1,
+          0
+        ],
+        "nmol/L": [
+          2.496,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          30,
+          100
+        ]
+      },
+      "bands": [
+        {
+          "below": 20,
+          "status": "low",
+          "label": "deficient"
+        },
+        {
+          "below": 30,
+          "status": "borderline",
+          "label": "insufficient"
+        },
+        {
+          "below": 100,
+          "status": "normal",
+          "label": "sufficient"
+        },
+        {
+          "below": null,
+          "status": "high",
+          "label": "higher than needed (possible excess)"
+        }
+      ],
+      "what": "Vitamin D helps your body absorb calcium and keeps bones and muscles strong. Skin makes it from sunlight.",
+      "low": "Low vitamin D is very common. It can cause bone pain, muscle weakness and weaker bones over time.",
+      "high": "Very high levels usually come from taking too many supplements and can raise calcium.",
+      "ask": [
+        "Do I need a supplement, and what dose?"
+      ]
+    },
+    {
+      "id": "vitamin_b12",
+      "name": "Vitamin B12",
+      "panel": "Vitamins",
+      "aliases": [
+        "vitamin b12",
+        "b12",
+        "vit b12",
+        "cobalamin",
+        "cyanocobalamin",
+        "serum b12"
+      ],
+      "canonical_unit": "pg/mL",
+      "units": {
+        "pg/mL": [
+          1,
+          0
+        ],
+        "pmol/L": [
+          0.738,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          200,
+          900
+        ]
+      },
+      "what": "Vitamin B12 is needed to make red blood cells and keep nerves healthy.",
+      "low": "Low B12 can cause anaemia, tiredness, numbness or tingling. It is more common in vegetarians/vegans, older adults and people taking metformin or acid-reducing medicines for a long time.",
+      "high": "High B12 is usually due to supplements or injections.",
+      "ask": []
+    },
+    {
+      "id": "ferritin",
+      "name": "Ferritin",
+      "panel": "Iron Studies",
+      "aliases": [
+        "ferritin",
+        "serum ferritin",
+        "s. ferritin"
+      ],
+      "canonical_unit": "ng/mL",
+      "units": {
+        "ng/mL": [
+          1,
+          0
+        ],
+        "ug/L": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "male": [
+          24,
+          336
+        ],
+        "female": [
+          11,
+          307
+        ],
+        "any": [
+          11,
+          336
+        ]
+      },
+      "what": "Ferritin shows how much iron your body has stored.",
+      "low": "Low ferritin is the clearest sign of iron deficiency, even before anaemia develops.",
+      "high": "High ferritin can occur with inflammation or infection (it rises with illness), liver disease, or iron overload.",
+      "ask": [
+        "Do I need iron supplements?"
+      ]
+    },
+    {
+      "id": "inr",
+      "name": "INR (Prothrombin Time)",
+      "panel": "Clotting",
+      "aliases": [
+        "inr",
+        "pt/inr",
+        "international normalized ratio",
+        "prothrombin time inr"
+      ],
+      "canonical_unit": "ratio",
+      "units": {
+        "ratio": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          0.8,
+          1.2
+        ]
+      },
+      "critical": {
+        "high": 5.0
+      },
+      "what": "INR measures how long blood takes to clot. People taking warfarin have this test regularly; their target is usually higher (often 2 to 3) and is set by their doctor.",
+      "low": "A low INR means blood clots faster; for someone on warfarin it may mean the dose is not enough.",
+      "high": "A high INR means blood takes longer to clot and bleeding risk is higher. If you take warfarin and your INR is high, contact your doctor or clinic promptly.",
+      "ask": [
+        "What is my INR target?"
+      ]
+    }
+  ]
+}
