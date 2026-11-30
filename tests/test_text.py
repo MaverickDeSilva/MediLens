@@ -104,3 +104,22 @@ def test_context_is_trimmed_before_answer():
     assert tok.decode(supervised).startswith("It carries oxygen.")  # answer survived intact
     gen_ids, _ = encode_chat(tok, msgs[:3], add_generation_prompt=True, max_len=64, reserve=20)
     assert len(gen_ids) <= 44 and gen_ids[-1] == tok.token_id("<|assistant|>")
+
+
+def test_int8_export_round_trip(tmp_path):
+    from medilens.quant import quantise_state
+    from medilens.text.model import load_medigpt
+
+    torch.manual_seed(0)
+    m = _tiny_model().eval()
+    state, scales = quantise_state(m.state_dict(), min_numel=64)
+    assert any(t.dtype == torch.int8 for t in state.values()) and scales
+    p = tmp_path / "m.pt"
+    torch.save({"config": m.cfg.__dict__, "model": state, "int8_scales": scales}, p)
+    m2, _ = load_medigpt(p)
+    assert m2.lm_head.weight.data_ptr() == m2.embed.weight.data_ptr()  # still tied
+    x = torch.randint(0, 300, (1, 12))
+    with torch.no_grad():
+        a, b = m(x)[0].softmax(-1), m2(x)[0].softmax(-1)
+    assert (a - b).abs().max() < 0.02
+    assert (a.argmax(-1) == b.argmax(-1)).float().mean() > 0.9

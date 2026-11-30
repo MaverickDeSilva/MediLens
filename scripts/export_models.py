@@ -3,7 +3,9 @@
 
 * keeps only what inference needs (config, weights, thresholds, metrics)
 * drops optimizer state and absolute paths from the training machine
-* stores float weights as fp16 (half the size; they load back into fp32)
+* stores float weights as fp16 (half the size; they load back into fp32), or
+  with --int8 text, the language model's weight matrices as int8 with per-row
+  scales (a quarter of the size; see medilens/quant.py)
 * writes either a models/ folder (shipped in the repo, found automatically)
   or a zip laid out as checkpoints/... for unzipping into the MediLens folder
 * verifies every exported file loads, and writes a manifest with sha256 sums
@@ -29,6 +31,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from medilens.ocr.crnn import load_mediocr  # noqa: E402
+from medilens.quant import quantise_state  # noqa: E402
 from medilens.text.model import load_medigpt  # noqa: E402
 from medilens.text.tokenizer import BPETokenizer  # noqa: E402
 from medilens.vision.xray_net import load_medixnet  # noqa: E402
@@ -48,11 +51,17 @@ def half_state(state: dict) -> dict:
     return out
 
 
-def slim(src: Path, dst: Path) -> dict:
+def slim(src: Path, dst: Path, int8: bool = False) -> dict:
     ck = torch.load(src, map_location="cpu", weights_only=False)
     meta = {k: v for k, v in ck.items() if k in KEEP and k != "model"}
     dst.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({**meta, "model": half_state(ck["model"]), "format": "medilens-release-1"}, dst)
+    if int8:
+        state, scales = quantise_state(ck["model"])
+        torch.save({**meta, "model": state, "int8_scales": scales, "format": "medilens-release-2"}, dst)
+        meta["weights"] = "int8 matrices + fp16"
+    else:
+        torch.save({**meta, "model": half_state(ck["model"]), "format": "medilens-release-1"}, dst)
+        meta["weights"] = "fp16"
     return {k: v for k, v in meta.items() if k not in ("config",)}
 
 
@@ -71,6 +80,8 @@ def main():
     ap.add_argument("--text", help="MediGPT checkpoint (SFT)")
     ap.add_argument("--ocr", help="MediOCR checkpoint")
     ap.add_argument("--xray", help="MediXNet checkpoint (only one trained on real X-rays!)")
+    ap.add_argument("--int8", nargs="*", default=[], choices=["text", "ocr", "xray"],
+                    help="store these models' weight matrices as int8 (check quality afterwards!)")
     ap.add_argument("--notes", default="", help="free-text description stored in the manifest")
     ap.add_argument("--out", help="write a zip (files under checkpoints/, for unzipping into the MediLens folder)")
     ap.add_argument("--out-dir", help="write files directly into this folder instead (e.g. models/)")
@@ -93,7 +104,7 @@ def main():
         for name, src, rel, loader in jobs:
             if not src:
                 continue
-            info = slim(Path(src), stage / rel)
+            info = slim(Path(src), stage / rel, int8=name in a.int8)
             model, _ = loader(stage / rel)  # must load cleanly into the inference code
             info["parameters"] = sum(p.numel() for p in model.parameters())
             manifest["files"][rel] = {"model": name, **info}

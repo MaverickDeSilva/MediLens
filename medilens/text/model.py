@@ -18,6 +18,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from ..quant import dequantise_state
+
 
 @dataclass
 class MediGPTConfig:
@@ -232,6 +234,6 @@ class MediGPT(nn.Module):
 def load_medigpt(path, device: str = "cpu") -> tuple[MediGPT, dict]:
     ckpt = torch.load(path, map_location=device, weights_only=False)
     model = MediGPT(MediGPTConfig(**ckpt["config"]))
-    model.load_state_dict(ckpt["model"])
+    model.load_state_dict(dequantise_state(ckpt))
     model.to(device).eval()
     return model, ckpt

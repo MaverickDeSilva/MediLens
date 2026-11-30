@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 import torch
 import torch.nn as nn
 
+from ..quant import dequantise_state
 from .charset import CHARS
 
 
@@ -66,6 +67,6 @@ class MediOCR(nn.Module):
 def load_mediocr(path, device: str = "cpu") -> tuple[MediOCR, dict]:
     ckpt = torch.load(path, map_location=device, weights_only=False)
     model = MediOCR(MediOCRConfig(**ckpt["config"]))
-    model.load_state_dict(ckpt["model"])
+    model.load_state_dict(dequantise_state(ckpt))
     model.to(device).eval()
     return model, ckpt

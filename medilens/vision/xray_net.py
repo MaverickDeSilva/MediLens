@@ -13,6 +13,8 @@ from dataclasses import asdict, dataclass, field
 import torch
 import torch.nn as nn
 
+from ..quant import dequantise_state
+
 NIH_FINDINGS = [
     "Atelectasis",
     "Cardiomegaly",
@@ -130,6 +132,6 @@ def load_medixnet(path, device: str = "cpu") -> tuple[MediXNet, dict]:
     cfg = ckpt["config"]
     cfg["widths"], cfg["depths"] = tuple(cfg["widths"]), tuple(cfg["depths"])
     model = MediXNet(MediXNetConfig(**cfg))
-    model.load_state_dict(ckpt["model"])
+    model.load_state_dict(dequantise_state(ckpt))
     model.to(device).eval()
     return model, ckpt
