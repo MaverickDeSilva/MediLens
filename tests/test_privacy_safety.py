@@ -119,3 +119,26 @@ def test_grounding_catches_off_topic_xray_and_short_abbreviation_answers():
     assert not unanswered_entities(good, q) and not ungrounded_entities(good, q + ctx)
     # ambiguous everyday words are never treated as findings
     assert entity_ids("Creatinine can be raised by high muscle mass.") == ["lab:creatinine"]
+
+
+def test_text_files_are_always_read_and_written_as_utf8():
+    """Windows defaults to an old code page: without encoding="utf-8", characters
+    such as · µ ≥ come out garbled (e.g. "Â·"), or reading fails outright."""
+    import ast
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    problems = []
+    for path in list((root / "medilens").rglob("*.py")) + list((root / "scripts").rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, (ast.Attribute, ast.Name)):
+                continue
+            name = node.func.attr if isinstance(node.func, ast.Attribute) else node.func.id
+            kwargs = {k.arg for k in node.keywords}
+            if name in ("read_text", "write_text") and "encoding" not in kwargs:
+                problems.append(f"{path.relative_to(root)}:{node.lineno} {name}")
+            if name == "open" and isinstance(node.func, ast.Name) and "encoding" not in kwargs:
+                mode = node.args[1].value if len(node.args) > 1 and isinstance(node.args[1], ast.Constant) else "r"
+                if "b" not in mode:
+                    problems.append(f"{path.relative_to(root)}:{node.lineno} open")
+    assert not problems, problems

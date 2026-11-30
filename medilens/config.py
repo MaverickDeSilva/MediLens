@@ -33,7 +33,7 @@ class Settings:
         s = cls()
         path = path or (s.home / "settings.json")
         if path.exists():
-            raw = json.loads(path.read_text())
+            raw = json.loads(path.read_text(encoding="utf-8"))
             for k, v in raw.items():
                 if k in {"home", "text_model", "tokenizer", "xray_model", "ocr_model"} and v:
                     v = Path(v).expanduser()
@@ -58,4 +58,4 @@ class Settings:
         path = path or (self.home / "settings.json")
         path.parent.mkdir(parents=True, exist_ok=True)
         data = {k: (str(v) if isinstance(v, Path) else v) for k, v in asdict(self).items()}
-        path.write_text(json.dumps(data, indent=2))
+        path.write_text(json.dumps(data, indent=2), encoding="utf-8")

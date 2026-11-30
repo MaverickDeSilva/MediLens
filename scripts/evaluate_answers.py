@@ -42,7 +42,7 @@ def main():
     ap.add_argument("--tokenizer", required=True)
     ap.add_argument("--questions", help="optional text file, one question per line")
     a = ap.parse_args()
-    qs = Path(a.questions).read_text().splitlines() if a.questions else QUESTIONS
+    qs = Path(a.questions).read_text(encoding="utf-8").splitlines() if a.questions else QUESTIONS
     s = Settings(home=Path(".medilens-eval"))
     s.text_model, s.tokenizer = Path(a.ckpt), Path(a.tokenizer)
     s.ocr_model = s.xray_model = None

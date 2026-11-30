@@ -47,7 +47,7 @@ def main():
     out = Path(args.out)
     (out / "images").mkdir(parents=True, exist_ok=True)
     rng = random.Random(0)
-    with open(out / "labels.csv", "w", newline="") as f:
+    with open(out / "labels.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["image", "labels", "patient_id"])
         for i in range(args.n):

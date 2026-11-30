@@ -68,8 +68,8 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     fonts = [f for f in find_fonts() if "DejaVuSans.ttf" in f or "LiberationSans-Regular" in f] or find_fonts()
-    (out / "demo_lab_report.txt").write_text(LAB)
-    (out / "demo_prescription.txt").write_text(RX)
+    (out / "demo_lab_report.txt").write_text(LAB, encoding="utf-8")
+    (out / "demo_prescription.txt").write_text(RX, encoding="utf-8")
     if fonts:
         render(LAB, out / "demo_lab_report.png", fonts[0])
         render(RX, out / "demo_prescription.png", fonts[0])

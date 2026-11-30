@@ -90,7 +90,7 @@ def main():
     total = args.epochs * len(train_dl)
     warm = int(args.warmup_epochs * len(train_dl))
     best_auc, step = -1.0, 0
-    log = open(out / "log.jsonl", "a")
+    log = open(out / "log.jsonl", "a", encoding="utf-8")
 
     for epoch in range(args.epochs):
         t0, running = time.time(), 0.0
@@ -133,7 +133,7 @@ def main():
         sens_spec[l] = {"sensitivity": sens, "specificity": spec, "auroc": test_per[l]}
     ck["metrics"] = {"test_mean_auroc": test_auc, "per_label": sens_spec, "n_test": len(test_ds)}
     torch.save(ck, out / "best.pt")
-    (out / "test_metrics.json").write_text(json.dumps(ck["metrics"], indent=2))
+    (out / "test_metrics.json").write_text(json.dumps(ck["metrics"], indent=2), encoding="utf-8")
     print(f"TEST mean AUROC {test_auc:.4f} (per-label metrics in {out / 'test_metrics.json'})")
 
 

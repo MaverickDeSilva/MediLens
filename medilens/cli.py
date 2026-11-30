@@ -127,6 +127,11 @@ def cmd_serve(args, s: Settings):
 
 
 def main(argv=None):
+    # Results contain characters such as µ, ≥ and ×; on Windows, output that is
+    # redirected to a file would otherwise use the old code page and fail.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(prog="medilens", description="Private, local AI health-literacy assistant.")
     p.add_argument("--home", help="data directory (default ~/.medilens)")
     sub = p.add_subparsers(dest="cmd", required=True)

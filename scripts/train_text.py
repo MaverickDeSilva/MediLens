@@ -153,7 +153,7 @@ def main():
         }, out / name)
 
     # ------------------------------------------------------------ loop
-    log = open(out / "log.jsonl", "a")
+    log = open(out / "log.jsonl", "a", encoding="utf-8")
     model.train()
     t0 = time.time()
     for step in range(start_step, args.max_steps):

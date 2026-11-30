@@ -94,13 +94,13 @@ def make_handler(state: AppState, port: int):
             if not self._host_ok():
                 return self._error("Bad host", 403)
             if self.path in ("/", "/index.html"):
-                html = (STATIC / "index.html").read_text().replace("__TOKEN__", state.token)
-                body = html.encode()
+                html = (STATIC / "index.html").read_text(encoding="utf-8").replace("__TOKEN__", state.token)
+                body = html.encode("utf-8")
                 self._headers(200, "text/html; charset=utf-8", len(body))
                 return self.wfile.write(body)
             if self.path in ("/app.js", "/style.css"):
                 body = (STATIC / self.path.lstrip("/")).read_bytes()
-                ctype = "text/javascript" if self.path.endswith(".js") else "text/css"
+                ctype = ("text/javascript" if self.path.endswith(".js") else "text/css") + "; charset=utf-8"
                 self._headers(200, ctype, len(body))
                 return self.wfile.write(body)
             if not self._authorised():

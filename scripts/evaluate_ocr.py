@@ -106,8 +106,8 @@ def main():
     eng = OCREngine(a.ckpt)
     lab = Image.open(ROOT / "examples/demo_lab_report.png").convert("L")
     rx = Image.open(ROOT / "examples/demo_prescription.png").convert("L")
-    truth = {k: " ".join((ROOT / f"examples/demo_{k}.txt").read_text().split()) for k in ("lab_report", "prescription")}
-    expected = analyse_lab_text((ROOT / "examples/demo_lab_report.txt").read_text())
+    truth = {k: " ".join((ROOT / f"examples/demo_{k}.txt").read_text(encoding="utf-8").split()) for k in ("lab_report", "prescription")}
+    expected = analyse_lab_text((ROOT / "examples/demo_lab_report.txt").read_text(encoding="utf-8"))
     want = {r.test_id: r.value for r in expected.results}
     assert len(want) == len(LAB_VALUES)
 

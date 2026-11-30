@@ -204,11 +204,11 @@ class BPETokenizer:
     def save(self, path: str | Path) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         data = {"type": "medilens-bpe", "version": 1, "specials": self.specials, "merges": self.merges}
-        Path(path).write_text(json.dumps(data))
+        Path(path).write_text(json.dumps(data), encoding="utf-8")
 
     @classmethod
     def load(cls, path: str | Path) -> "BPETokenizer":
-        data = json.loads(Path(path).read_text())
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
         if data.get("type") != "medilens-bpe":
             raise ValueError(f"{path} is not a MediLens tokenizer file")
         return cls(merges=[tuple(m) for m in data["merges"]], specials=data["specials"])

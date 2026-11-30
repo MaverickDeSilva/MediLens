@@ -124,7 +124,7 @@ class Vault:
         root = Path(root)
         if not cls.exists(root):
             raise VaultError(f"No vault at {root}. Create one first.")
-        header = json.loads((root / "vault.json").read_text())
+        header = json.loads((root / "vault.json").read_text(encoding="utf-8"))
         kdf = header["kdf"]
         kek = _derive_kek(passphrase, _unb64(kdf["salt"]), kdf["n"], kdf["r"], kdf["p"])
         try:

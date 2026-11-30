@@ -106,7 +106,7 @@ def main():
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     best_cer = float("inf")
     step, t0 = 0, time.time()
-    log = open(out / "log.jsonl", "a")
+    log = open(out / "log.jsonl", "a", encoding="utf-8")
     model.train()
     for x, targets, tlens, widths, _ in train_dl:
         if step >= args.steps:

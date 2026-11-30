@@ -104,7 +104,7 @@ def main():
         for rel in manifest["files"]:
             p = stage / rel
             manifest["files"][rel].update({"sha256": sha256(p), "bytes": p.stat().st_size})
-        (stage / "MODELS.json").write_text(json.dumps(manifest, indent=2, default=str))
+        (stage / "MODELS.json").write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
 
         print(json.dumps(manifest, indent=2, default=str))
         if a.out_dir:
