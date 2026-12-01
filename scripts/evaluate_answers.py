@@ -28,6 +28,7 @@ from medilens.safety.guard import (  # noqa: E402
     ungrounded_entities,
     ungrounded_numbers,
     unsupported_sentences,
+    wrong_direction,
 )
 
 QUESTIONS = [
@@ -67,6 +68,8 @@ def main():
             problems.append(f"numbers {nums} not in question/context")
         if unsup := unsupported_sentences(ans, q + "\n" + own):
             problems.append(f"unsupported by context: {unsup[0][:80]!r}")
+        if wrong_direction(ans, q):
+            problems.append("answers about the opposite direction (high/low)")
         if missing := unanswered_entities(ans, q):
             problems.append(f"never mentions {missing}")
         if looks_degenerate(ans):

@@ -138,6 +138,24 @@ def unsupported_sentences(answer: str, reference: str, min_support: float = 0.5)
     return bad
 
 
+_HIGH = re.compile(r"\b(high|higher|raised|elevated|increased|above)\b", re.I)
+_LOW = re.compile(r"\b(low|lower|reduced|decreased|below|deficien\w*)\b", re.I)
+
+
+def wrong_direction(answer: str, question: str) -> bool:
+    """The question asks what a high (or low) value means, but the answer never
+    talks about high (or low) values. Found in evaluation: asked "What does a
+    high creatinine mean?", a model explained only that low creatinine is
+    usually not a concern, which someone with a high result could misread as
+    reassurance."""
+    asks_high, asks_low = bool(_HIGH.search(question)), bool(_LOW.search(question))
+    if asks_high and not asks_low:
+        return not _HIGH.search(answer)
+    if asks_low and not asks_high:
+        return not _LOW.search(answer)
+    return False
+
+
 def entity_ids(text: str) -> list[str]:
     """Knowledge-base ids ("lab:hba1c", "med:metformin") of entities named in text."""
     rx, alias_to_id, _ = _entity_index()

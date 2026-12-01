@@ -181,3 +181,15 @@ def test_generated_sentences_must_be_supported_by_the_context():
     cetirizine = "Cetirizine (zyrtec) is an antihistamine (anti-allergy). Relieves allergy symptoms such as sneezing and hives."
     copied = "Cetirizine is an antihistamine (non-drowsy). Relieves allergy symptoms and hives with little drowsiness."
     assert unsupported_sentences(copied, "What is cetirizine used for?" + cetirizine)
+
+
+def test_answers_must_match_the_direction_asked_about():
+    from medilens.safety.guard import wrong_direction
+
+    q = "What does a high creatinine mean?"
+    assert wrong_direction("Creatinine is a waste product. Low creatinine is usually not a concern.", q)
+    assert not wrong_direction("High creatinine can mean the kidneys are not filtering well.", q)
+    assert not wrong_direction("A raised GGT is often linked with alcohol use.", "What does a high Gamma-GT mean?")
+    assert wrong_direction("A high count is often temporary.", "Why would my platelet count be low?")
+    assert not wrong_direction("Small red cells are most often due to iron deficiency.", "What does a low MCV mean?")
+    assert not wrong_direction("Ferritin shows how much iron your body has stored.", "What does ferritin measure?")

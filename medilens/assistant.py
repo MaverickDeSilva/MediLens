@@ -33,6 +33,7 @@ from .safety.guard import (
     ungrounded_numbers,
     unsupported_sentences,
     with_disclaimer,
+    wrong_direction,
 )
 from .safety.red_flags import check_red_flags, emergency_message
 
@@ -192,7 +193,7 @@ class MediLensAssistant:
                 grounded = not ungrounded_entities(cleaned, question + "\n" + context)
                 numbers_ok = not ungrounded_numbers(cleaned, question + "\n" + context)
                 supported = not unsupported_sentences(cleaned, question + "\n" + own)
-                on_topic = not unanswered_entities(cleaned, question)
+                on_topic = not unanswered_entities(cleaned, question) and not wrong_direction(cleaned, question)
                 if grounded and numbers_ok and supported and on_topic and not looks_degenerate(cleaned):
                     answer = cleaned
                 else:
