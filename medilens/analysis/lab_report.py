@@ -273,7 +273,9 @@ def analyse_lab_text(text: str, sex: str | None = None) -> LabReport:
         line = raw.strip()
         if not line or not _NUM_RE.search(line):
             continue
-        parsed = parse_line(line)
+        # U+FFFD marks a character that could not be decoded (e.g. in a PDF):
+        # a digit may be missing, so no value is read from this line.
+        parsed = None if "\ufffd" in line else parse_line(line)
         if parsed is None:
             if re.search(r"[A-Za-z]{3,}", line):
                 unrecognised.append(line)

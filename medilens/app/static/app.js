@@ -67,7 +67,7 @@ function utf8B64(text) {
   return btoa(bin);
 }
 
-const KIND_NAMES = { lab_report: "Lab report", prescription: "Prescription", xray: "Chest X-ray" };
+const KIND_NAMES = { lab_report: "Lab report", prescription: "Prescription", xray: "Chest X-ray", letter: "Letter or report" };
 
 function showResult(a) {
   current = a;

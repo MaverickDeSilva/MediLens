@@ -1,7 +1,13 @@
+from pathlib import Path
+
+import pytest
+
 from medilens import knowledge as kb
 from medilens.analysis.lab_report import analyse_lab_text, explain_lab_report, parse_line
 from medilens.analysis.prescription import analyse_prescription_text, explain_prescription
 from medilens.retrieval.bm25 import BM25Index, knowledge_passages
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 def by_id(report, test_id):
@@ -151,3 +157,69 @@ def test_dot_thousands_only_when_the_scale_says_so():
                         ("Platelet Count  1.500  lakhs/cumm  1.5 - 4.0", 1.5), ("TSH  4.500  uIU/mL", 4.5)):
         r = analyse_lab_text(line).results[0]
         assert r.value == value and r.value_note is None, line
+
+
+def _pdf(lines: list[str], differences: str) -> bytes:
+    """A one-page PDF whose Helvetica font has a custom /Differences encoding."""
+    content = "BT /F1 11 Tf 50 750 Td 14 TL " + " ".join(f"({line}) '" for line in lines) + " ET"
+    objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding "
+        f"/BaseEncoding /WinAnsiEncoding /Differences {differences} >> >>",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{o}\nendobj\n".encode()
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
+    return out + f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+
+
+def test_pdf_with_glyph_named_spaces_is_repaired():
+    """Some PDF tools name the space glyph "g3"; pypdf then writes "/g3" for every space."""
+    pytest.importorskip("pypdf")
+    from medilens.analysis.documents import read_pdf
+
+    lines = ["Hemoglobin 11.2 g/dL (13.0 - 17.0)", "Seen again on 3/17/2006."]
+    ex = read_pdf(_pdf(lines, "[32 /g3]"))
+    assert ex.text.splitlines() == lines and not ex.warnings  # "/g33/17" was "/g3" + "3/17"
+    r = analyse_lab_text(ex.text)
+    assert [(x.test_id, x.value) for x in r.results] == [("hemoglobin", 11.2)]
+
+
+def test_pdf_undecodable_digit_is_never_read_as_a_value():
+    pytest.importorskip("pypdf")
+    from medilens.analysis.documents import UNREADABLE, read_pdf
+
+    # The digit 1 (code 49) has a private glyph name: it must not be guessed or read as "20".
+    ex = read_pdf(_pdf(["Hemoglobin 11.2 g/dL", "Potassium 4.5 mmol/L", "Chloride 98 mmol/L"], "[32 /g3 49 /g20]"))
+    assert ex.text.splitlines()[0] == f"Hemoglobin {UNREADABLE}{UNREADABLE}.2 g/dL" and ex.warnings
+    r = analyse_lab_text(ex.text)
+    assert {x.test_id: x.value for x in r.results} == {"potassium": 4.5, "chloride": 98}
+    # Mostly undecodable text: ask for an image instead.
+    assert read_pdf(_pdf(["11 11 11"], "[32 /g3 49 /g20]")).text == ""
+
+
+def test_letter_written_in_sentences():
+    from medilens.analysis.documents import looks_like_prose
+    from medilens.analysis.letter import analyse_letter, explain_letter
+    from medilens.analysis.prescription import analyse_prescription_text
+
+    letter = ("Dear Doctor, I reviewed this patient in clinic today after his recent admission with chest pain.\n"
+              "His hemoglobin was 11.2 g/dL compared with 15.4 last year, and he remains on warfarin 5 mg daily.\n"
+              "He completed a course of cefalexin 500 mg for a skin infection and is now feeling much better.\n"
+              "Please repeat the blood count in four weeks and let us know if there are any concerns. Yours sincerely")
+    assert looks_like_prose(letter)
+    assert not looks_like_prose((EXAMPLES / "demo_lab_report.txt").read_text(encoding="utf-8"))
+    assert not looks_like_prose((EXAMPLES / "demo_prescription.txt").read_text(encoding="utf-8"))
+    found = analyse_letter(letter)
+    assert set(found["medicines"]) == {"warfarin", "cefalexin"} and "hemoglobin" in found["tests"]
+    text = explain_letter(found)
+    assert "letter or report" in text and "11.2" not in text  # numbers in sentences are not interpreted
+    # Read as a prescription anyway, whole sentences are not listed as unidentified items.
+    assert all(len(u.split()) <= 15 for u in analyse_prescription_text(letter).unrecognised)

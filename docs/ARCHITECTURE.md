@@ -5,11 +5,14 @@ MediLens follows one rule above all: **facts come from verifiable code and curat
 ## 1. Pipelines
 
 ### Lab report
-1. **Input**: photo/scan → MediOCR, PDF → embedded text (`pypdf`), or pasted text.
+1. **Input**: photo/scan → MediOCR, PDF → embedded text (`pypdf`), or pasted text. Some PDF tools give glyphs private names (`g3` for the space), which `pypdf` writes into the text as `/g3`; `read_pdf` turns names the font puts at the space code back into spaces and replaces any other undecodable glyph with `�`, and no value is read from a line containing one.
 2. **Parse** (`analysis/lab_report.py`): for each line, find the longest leading phrase that matches a known test (aliases plus fuzzy matching for OCR typos such as `Hemogl0bin`), then the value (`7,800`, `1,50,000`, decimal comma `0,9`; `7.800` counts as 7,800 only when the line's own range is in the thousands, and the user is told), an optional H/L flag, the unit and the reference range (`a - b`, `< b`, `> a`).
 3. **Normalise units**: 85 unit spellings (`/cumm`, `x10³/µL`, `lakhs/cumm`, `mg%`…) map to canonical units with conversion factors. If the unit is missing, the most plausible unit is inferred from the value's magnitude and flagged as *assumed*.
 4. **Interpret**: compare against **the report's own range first**, else typical adult ranges (sex-specific where relevant). Guideline bands add categories, e.g. *prediabetes range* for HbA1c 5.7–6.4 %. Critical values (e.g. K⁺ > 6.2 mmol/L) are escalated.
 5. **Explain**: a template renders verified facts into plain language, with suggested questions for the doctor.
+
+### Letters and reports
+Text written in sentences (a clinic letter, discharge summary or case report) is recognised by its long lines (`looks_like_prose`). MediLens does not summarise it: `analysis/letter.py` lists the medicines and tests it names, by exact name matching, with the knowledge-base explanation of each, and states that numbers in the letter were not read.
 
 ### Prescription
 Medicine names are matched against 45 medicine groups (generic and brand names, fuzzy). Strength, form, frequency (`BD`, `TDS`, `1-0-1`, `q8h`), timing (`ac`/`pc`), route and duration (`x 5 days`, `5/7`, `1/52`) are decoded. A small rule set flags combinations worth checking with a pharmacist (for example warfarin + NSAID, or ciprofloxacin + antacid). Unrecognised items are listed, never guessed.

@@ -37,13 +37,111 @@ def sniff(data: bytes) -> str:
         return "unknown"
 
 
+UNREADABLE = "\ufffd"  # Unicode replacement character
+
+
 def pdf_text(data: bytes) -> str:
+    return read_pdf(data).text
+
+
+def read_pdf(data: bytes) -> Extracted:
+    """The PDF's text layer. Some PDF tools give glyphs private names such as
+    "g3" (glyph number 3, the space in most TrueType fonts); pypdf then writes
+    "/g3" into the text in place of each space. Names the font's encoding puts
+    at character code 32 are turned back into spaces. Any other undecodable
+    glyph becomes U+FFFD and no value is read from its line (a missing value
+    is safer than a wrong one), and the user is warned."""
     try:
         from pypdf import PdfReader
     except ImportError as e:
         raise RuntimeError("Reading PDFs needs the optional 'pypdf' package: pip install pypdf") from e
     reader = PdfReader(io.BytesIO(data))
-    return "\n".join((page.extract_text() or "") for page in reader.pages)
+    text = "\n".join((page.extract_text() or "") for page in reader.pages)
+    out = Extracted("pdf", text)
+    names = {n: c for n, c in _undecodable_glyphs(reader).items() if "/" + n in text}
+    if names:
+        rx = re.compile("/(" + "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True)) + ")")
+
+        def decode(m: re.Match) -> str:
+            name = m.group(1)
+            if names[name] == 32:
+                return " "
+            u = re.fullmatch(r"uni([0-9A-Fa-f]{4})", name)
+            # Anything else is unknown: never guess it (it could be a digit). U+FFFD
+            # marks it, and the report parsers read no value from such a line.
+            return chr(int(u.group(1), 16)) if u else UNREADABLE
+
+        out.text = rx.sub(decode, text)
+        left = out.text.count(UNREADABLE)
+        if left:
+            readable = len(re.findall(r"[A-Za-z0-9]", out.text))
+            if left > 0.2 * max(readable, 1):
+                out.text = ""
+                out.warnings.append("The text in this PDF uses character codes that can't be decoded. Please export "
+                                    "the page as an image (PNG/JPG) and upload that instead.")
+                return out
+            out.warnings.append(f"Some characters in this PDF could not be decoded and are shown as {UNREADABLE}. "
+                                "No values were read from those lines; check them against the original.")
+    elif len(re.findall(r"/g\d+", text)) >= 5:
+        # Glyph names whose font could not be found: where each name ends is unknown
+        # ("/g33/17" may be "/g3" + "3/17"), so lines containing one are marked unreadable.
+        out.text = re.sub(r"/(g\d+)", UNREADABLE + r"\1", text)
+        out.warnings.append("This PDF's text contains character codes that could not be decoded, so no values were "
+                            "read from those lines. Please upload an image of the page instead.")
+    return out
+
+
+def _font_dicts(resources, depth: int = 0):
+    """Fonts used by a page, including those inside form XObjects."""
+    if resources is None or depth > 3:
+        return
+    resources = resources.get_object()
+    fonts = resources.get("/Font")
+    if fonts is not None:
+        for f in fonts.get_object().values():
+            yield f.get_object()
+    xobjects = resources.get("/XObject")
+    if xobjects is not None:
+        for x in xobjects.get_object().values():
+            x = x.get_object()
+            if x.get("/Subtype") == "/Form":
+                yield from _font_dicts(x.get("/Resources"), depth + 1)
+
+
+def _undecodable_glyphs(reader) -> dict[str, int]:
+    """Glyph names in the fonts' /Differences encodings that pypdf cannot turn
+    into characters (it writes them into the text as "/name"), with the
+    character code each one is assigned to."""
+    try:
+        from pypdf._codecs import adobe_glyphs
+    except ImportError:  # private module; without it, rely on the text check in read_pdf
+        adobe_glyphs = {}
+    names: dict[str, int] = {}
+    for page in reader.pages:
+        for font in _font_dicts(page.get("/Resources")):
+            enc = font.get("/Encoding")
+            enc = enc.get_object() if enc is not None else None
+            if not hasattr(enc, "get") or "/Differences" not in enc:
+                continue
+            code = 0
+            for item in enc["/Differences"]:
+                item = item.get_object() if hasattr(item, "get_object") else item
+                if isinstance(item, int):
+                    code = int(item)
+                    continue
+                name = str(item)
+                if name not in adobe_glyphs:
+                    names.setdefault(name.lstrip("/"), code)
+                code += 1
+    return names
+
+
+def looks_like_prose(text: str) -> bool:
+    """Letters, discharge summaries and case reports are written in sentences;
+    lab reports and prescriptions are lists of short lines."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    long = sum(len(line.split()) >= 12 for line in lines)
+    return long >= 2 and long >= 0.4 * len(lines)
 
 
 def looks_like_document_image(img: Image.Image) -> bool:

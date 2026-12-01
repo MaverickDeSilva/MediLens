@@ -19,6 +19,7 @@ from PIL import Image
 from . import DISCLAIMER
 from .analysis import documents
 from .analysis.lab_report import analyse_lab_text, explain_lab_report
+from .analysis.letter import analyse_letter, explain_letter
 from .analysis.prescription import analyse_prescription_text, explain_prescription
 from .config import Settings
 from .retrieval.bm25 import BM25Index, knowledge_passages
@@ -107,10 +108,13 @@ class MediLensAssistant:
         img = None
 
         if src == "pdf":
-            text = documents.pdf_text(data)
+            pdf = documents.read_pdf(data)
+            text = pdf.text
             if not text.strip():
-                return Analysis(kind, "This PDF has no selectable text (it is probably a scan). "
+                return Analysis(kind, pdf.warnings[0] if pdf.warnings else
+                                "This PDF has no selectable text (it is probably a scan). "
                                 "Please export the page as an image (PNG/JPG) and upload that instead.")
+            warnings += pdf.warnings
         elif src == "text":
             text = data.decode("utf-8")
         elif src == "image":
@@ -140,8 +144,12 @@ class MediLensAssistant:
                             "number against your original report before relying on the explanation.")
 
         if kind in ("auto", "xray"):
-            kind = documents.classify_text(text)
-        if kind == "prescription":
+            kind = "letter" if documents.looks_like_prose(text) else documents.classify_text(text)
+        if kind == "letter":
+            found = analyse_letter(text)
+            explanation = explain_letter(found)
+            structured = found
+        elif kind == "prescription":
             p = analyse_prescription_text(text)
             explanation = explain_prescription(p)
             structured = p.to_dict()

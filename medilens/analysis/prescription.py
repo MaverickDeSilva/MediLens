@@ -178,10 +178,11 @@ def analyse_prescription_text(text: str) -> Prescription:
         line = raw.strip()
         if not line:
             continue
-        item = parse_line(line)
+        item = None if "\ufffd" in line else parse_line(line)  # U+FFFD: undecodable character
         if item:
             items.append(item)
-        elif _STRENGTH_RE.search(line) and re.search(r"[A-Za-z]{4,}", line):
+        elif _STRENGTH_RE.search(line) and re.search(r"[A-Za-z]{4,}", line) and len(line.split()) <= 15:
+            # Prescription items are short lines; a long sentence is not one.
             unrecognised.append(line)
     inter = check_interactions({i.medication_id for i in items if i.medication_id})
     return Prescription(items=items, unrecognised=unrecognised, interactions=inter)
