@@ -1,21 +1,21 @@
 {
-  "version": "v0.3.0",
-  "notes": "MediGPT tiny (2.4M params) retrained: 512-token context, fine-tuned for 3,000 more steps on 49,000 knowledge-base conversations; with every guardrail 59/96 evaluation answers accepted, all correct (v0.2: 48/96). MediOCR unchanged from v0.2.0.",
+  "version": "v0.4.0",
+  "notes": "MediGPT small (27.8M params, 8,192-token BPE, 512-token context): pretrained on knowledge-base + MedQuAD text, then fine-tuned for 1,500 steps on 49,000 knowledge-base conversations; weights stored as int8. With every guardrail 64/96 evaluation answers accepted, all correct (v0.3.0 tiny: 58/96). MediOCR unchanged from v0.2.0.",
   "files": {
     "tokenizer.json": {
-      "vocab_size": 4096,
-      "sha256": "48c96cc3280ca1b71ce4634bba6604464559ecb52d4a10b6f172de1b8998f360",
-      "bytes": 47366
+      "vocab_size": 8192,
+      "sha256": "216020b319ab44fe39222e11d3c2c29d5abfce895b2bd5c578aadd2eb817c2a2",
+      "bytes": 99339
     },
     "text/sft/best.pt": {
       "model": "text",
-      "step": 3000,
-      "val_loss": 0.09382837377488613,
+      "step": 1500,
+      "val_loss": 0.10280878469347954,
       "stage": "sft",
-      "weights": "fp16",
-      "parameters": 2361024,
-      "sha256": "87d01ab958e9db68294482e62638acabce8620a2864025bba5144c5e537a9885",
-      "bytes": 4729949
+      "weights": "int8 matrices + fp16",
+      "parameters": 27795968,
+      "sha256": "bc223b2f133a491732bffc6e88ca6857b4e79144368127f1ae6e1e87f1153d67",
+      "bytes": 27921599
     },
     "ocr/best.pt": {
       "model": "ocr",

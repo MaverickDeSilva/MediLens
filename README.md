@@ -82,13 +82,13 @@ Trained weights ship in the [`models/`](models/) folder, so `git clone` (or `git
 
 | Model | Size | Can it be relied on? |
 |---|---|---|
-| Language model (MediGPT `tiny` v0.3, 2.4M params, 512-token context) + tokenizer | 4.8 MB | **No.** Small CPU-trained model. In evaluation about 6 in 10 of its answers pass every guardrail (all correct); the rest are replaced with curated facts. A 27.8M-parameter `small` model was also trained (see the model card) |
+| Language model (MediGPT `small` v0.4, 27.8M params, 512-token context, 8-bit weights) + tokenizer | 28.0 MB | **No.** Small CPU-trained model. In evaluation two in three of its answers pass every guardrail (all correct); the rest are replaced with curated facts. The previous 2.4M-parameter `tiny` model (v0.3.0) passed 58 of 96, against 64 for this one (see the model card) |
 | Text reader for photos (MediOCR v0.2, 6.4M params) | 12.9 MB | **Not on its own.** Reads the demo report correctly under 16 kinds of photo damage (shadows, blur, a table around the page, boxed tables…; `scripts/evaluate_ocr.py`), but it was trained only on synthetic text and has not been tested on real reports. The app always asks you to check each number |
 | Chest X-ray (MediXNet) | not included | Needs real chest X-ray data and a GPU (see [docs/TRAINING.md](docs/TRAINING.md)) |
 
 Models you train yourself go in `checkpoints/` (never committed: it may hold models fine-tuned on personal documents), and the app **prefers them** over `models/`. To publish your own trained models into `models/`:
 ```bash
-python scripts/export_models.py --version v0.3.0 --tokenizer checkpoints/tokenizer.json --text checkpoints/text/sft/best.pt --ocr checkpoints/ocr/best.pt --out-dir models
+python scripts/export_models.py --version v0.4.0 --tokenizer checkpoints/tokenizer.json --text checkpoints/text/sft/best.pt --ocr checkpoints/ocr/best.pt --int8 text --out-dir models
 ```
 
 ## Training the models (from scratch)
