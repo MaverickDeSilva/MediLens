@@ -136,7 +136,11 @@ def general_examples(rng: random.Random, passages) -> list[dict]:
     name = rng.choice(m["aliases"][:3]).title()
     q = rng.choice(MED_Q).format(name=name)
     if "side effect" in q:
-        ans = f"Common side effects of {name} include: {' '.join(m['side_effects'])} " + " ".join(m["warnings"])
+        # Same wording as the knowledge-base passage, so the answer is built from
+        # it (the app's sentence-support check compares against that passage).
+        ans = f"{name} is {kb.with_article(m['class'].lower())}. Common side effects: {' '.join(m['side_effects'])}"
+        if m["warnings"]:
+            ans += f" Warnings: {' '.join(m['warnings'])}"
     elif "take" in q or "avoid" in q:
         ans = " ".join(m["tips"]) + (" " + " ".join(m["warnings"]) if m["warnings"] else "")
         ans += " Always follow the instructions from your doctor or pharmacist."
