@@ -1,6 +1,6 @@
 {
-  "version": "v0.2.0",
-  "notes": "MediOCR retrained (600 + 1,800 steps on synthetic lines): synthetic CER 7.6% -> 2.4%, 91% of lines exact; with the v0.2 page clean-up it reads all 176 values in scripts/evaluate_ocr.py (16 photo conditions) with none wrong. MediGPT tiny and tokenizer unchanged from v0.1.0 (a 512-context retrain scored the same). Small CPU-trained models: always check values against the report.",
+  "version": "v0.3.0",
+  "notes": "MediGPT tiny (2.4M params) retrained: 512-token context, fine-tuned for 3,000 more steps on 49,000 knowledge-base conversations; with every guardrail 59/96 evaluation answers accepted, all correct (v0.2: 48/96). MediOCR unchanged from v0.2.0.",
   "files": {
     "tokenizer.json": {
       "vocab_size": 4096,
@@ -9,11 +9,12 @@
     },
     "text/sft/best.pt": {
       "model": "text",
-      "step": 800,
-      "val_loss": 0.12730153910815717,
+      "step": 3000,
+      "val_loss": 0.09382837377488613,
       "stage": "sft",
+      "weights": "fp16",
       "parameters": 2361024,
-      "sha256": "a457be521f6e737daa1984a842e19b7fb4226f10de6c0f0af3206a73889932e8",
+      "sha256": "87d01ab958e9db68294482e62638acabce8620a2864025bba5144c5e537a9885",
       "bytes": 4729949
     },
     "ocr/best.pt": {
@@ -21,6 +22,7 @@
       "step": 1800,
       "cer": 0.023846153846153847,
       "line_acc": 0.9140625,
+      "weights": "fp16",
       "parameters": 6417710,
       "sha256": "03b8774bac010c0c63f463eeff5d1a15889bcc771f3233c45fe87947476b8788",
       "bytes": 12857705

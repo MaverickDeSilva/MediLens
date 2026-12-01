@@ -82,7 +82,7 @@ Trained weights ship in the [`models/`](models/) folder, so `git clone` (or `git
 
 | Model | Size | Can it be relied on? |
 |---|---|---|
-| Language model (MediGPT `tiny`, 2.4M params) + tokenizer | 4.8 MB | **No.** Small CPU-trained model; wrong answers are caught by the grounding checks and replaced with curated facts. A 27.8M-parameter `small` model was also trained but not released: with all guardrails it did no better (see the model card) |
+| Language model (MediGPT `tiny` v0.3, 2.4M params, 512-token context) + tokenizer | 4.8 MB | **No.** Small CPU-trained model. In evaluation about 6 in 10 of its answers pass every guardrail (all correct); the rest are replaced with curated facts. A 27.8M-parameter `small` model was also trained (see the model card) |
 | Text reader for photos (MediOCR v0.2, 6.4M params) | 12.9 MB | **Not on its own.** Reads the demo report correctly under 16 kinds of photo damage (shadows, blur, a table around the page, boxed tables…; `scripts/evaluate_ocr.py`), but it was trained only on synthetic text and has not been tested on real reports. The app always asks you to check each number |
 | Chest X-ray (MediXNet) | not included | Needs real chest X-ray data and a GPU (see [docs/TRAINING.md](docs/TRAINING.md)) |
 
