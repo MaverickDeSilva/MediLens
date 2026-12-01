@@ -50,7 +50,7 @@ flowchart LR
 | **MediOCR** | CRNN (7-layer CNN + 2-layer BiLSTM) trained with CTC loss on unlimited synthetic report and prescription lines. | `medilens/ocr/` |
 | **MediXNet** | Residual CNN with squeeze-and-excitation attention; 14-finding multi-label chest X-ray classifier with per-finding calibrated thresholds and Grad-CAM. | `medilens/vision/` |
 | **Knowledge base** | 44 lab tests (ranges, unit conversions, guideline bands, critical values), 45 medicine groups, prescription abbreviations, 14 X-ray findings. | `medilens/knowledge/*.json` |
-| **Safety** | Emergency red flags, dose-change refusal, removal of unsupported dose instructions, grounding checks (an answer is rejected if it names a medicine/test not in the question or context, contains a number that is not there, or has sentences not built from the passage about what was asked), degenerate-output detection. | `medilens/safety/` |
+| **Safety** | Emergency red flags, dose-change refusal, removal of unsupported dose instructions, grounding checks (an answer is rejected if it names a medicine/test not in the question or context, contains a number that is not there, has sentences not built from the passage about what was asked, explains low values when high ones were asked about (or the reverse), or talks about a different medicine from the same group), degenerate-output detection. | `medilens/safety/` |
 | **Privacy** | Encrypted vault, offline network guard, local-only web server with token + Host checks + strict CSP. | `medilens/privacy/`, `medilens/app/` |
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)

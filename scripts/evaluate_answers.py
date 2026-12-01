@@ -24,6 +24,7 @@ from medilens.safety.guard import (  # noqa: E402
     entity_ids,
     filter_generated,
     looks_degenerate,
+    sibling_medicines,
     unanswered_entities,
     ungrounded_entities,
     ungrounded_numbers,
@@ -70,6 +71,8 @@ def main():
             problems.append(f"unsupported by context: {unsup[0][:80]!r}")
         if wrong_direction(ans, q):
             problems.append("answers about the opposite direction (high/low)")
+        if other := sibling_medicines(ans, q):
+            problems.append(f"talks about {other} instead of the medicine asked about")
         if missing := unanswered_entities(ans, q):
             problems.append(f"never mentions {missing}")
         if looks_degenerate(ans):

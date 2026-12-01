@@ -193,3 +193,15 @@ def test_answers_must_match_the_direction_asked_about():
     assert wrong_direction("A high count is often temporary.", "Why would my platelet count be low?")
     assert not wrong_direction("Small red cells are most often due to iron deficiency.", "What does a low MCV mean?")
     assert not wrong_direction("Ferritin shows how much iron your body has stored.", "What does ferritin measure?")
+
+
+def test_sibling_medicine_check():
+    from medilens.safety.guard import sibling_medicines
+
+    tip = "Fruit juice can reduce how well fexofenadine works; take it with water."
+    assert sibling_medicines(tip, "How should I take Desloratadine?") == ["fexofenadine"]
+    assert not sibling_medicines(tip, "How should I take fexofenadine?")
+    assert not sibling_medicines("Desloratadine is an antihistamine (non-drowsy).", "What is desloratadine?")
+    # cetirizine is not mistaken for levocetirizine, nor loratadine for desloratadine
+    assert sibling_medicines("Levocetirizine is an antihistamine.", "Why was I given cetirizine?") == ["levocetirizine"]
+    assert not sibling_medicines("Loratadine relieves allergy symptoms.", "Tell me about Desloratadine and loratadine.")

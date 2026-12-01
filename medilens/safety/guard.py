@@ -156,6 +156,41 @@ def wrong_direction(answer: str, question: str) -> bool:
     return False
 
 
+def _mentions(term: str, text: str) -> bool:
+    return re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", text) is not None
+
+
+@lru_cache(maxsize=1)
+def _medicine_groups() -> list[list[str]]:
+    """Generic names of the different medicines that share one knowledge-base
+    entry, such as "Loratadine / Fexofenadine / Desloratadine"."""
+    groups = []
+    for m in kb.medications():
+        outside = re.sub(r"\(.*?\)", "", m["name"])
+        inside = re.findall(r"\((.*?)\)", m["name"])
+        parts = outside.split("/") if "/" in outside else inside[0].split("/") if inside else []
+        aliases = {a.lower() for a in m["aliases"]}
+        names = [p.strip().lower() for p in parts if p.strip().lower() in aliases]
+        if len(names) >= 2:
+            groups.append(names)
+    return groups
+
+
+def sibling_medicines(answer: str, question: str) -> list[str]:
+    """Other medicines from the same knowledge-base entry that the answer talks
+    about instead of the one asked about. Found in evaluation: asked "How
+    should I take desloratadine?", models answered only "Fruit juice can reduce
+    how well fexofenadine works", a tip from the shared loratadine /
+    fexofenadine / desloratadine entry that is about a different medicine."""
+    q, a = question.lower(), answer.lower()
+    bad = []
+    for names in _medicine_groups():
+        asked = [n for n in names if _mentions(n, q)]
+        if asked and not any(_mentions(n, a) for n in asked):
+            bad += [n for n in names if n not in asked and _mentions(n, a)]
+    return sorted(set(bad))
+
+
 def entity_ids(text: str) -> list[str]:
     """Knowledge-base ids ("lab:hba1c", "med:metformin") of entities named in text."""
     rx, alias_to_id, _ = _entity_index()
