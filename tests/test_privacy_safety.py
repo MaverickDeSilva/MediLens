@@ -142,3 +142,20 @@ def test_text_files_are_always_read_and_written_as_utf8():
                 if "b" not in mode:
                     problems.append(f"{path.relative_to(root)}:{node.lineno} open")
     assert not problems, problems
+
+
+def test_generated_answers_may_not_invent_numbers():
+    # Found while testing the web app: asked "What does a high TSH mean?", the
+    # model answered "Your Free T4 is 1.7 ng/dL", a value that exists nowhere.
+    from medilens.safety.guard import ungrounded_numbers
+
+    q = "What does a high TSH mean?"
+    ctx = ("Thyroid Stimulating Hormone (TSH): typical adult range 0.4-4.0 mIU/L.\n"
+           "Free T4: typical adult range 0.8-1.8 ng/dL. HbA1c shows sugar over 2 to 3 months.")
+    assert ungrounded_numbers("Your Free T4 is 1.7 ng/dL, which is high.", q + ctx) == ["1.7"]
+    assert ungrounded_numbers("A TSH above 4.0 mIU/L often means an underactive thyroid.", q + ctx) == []
+    # digits inside names are not numbers; separators and decimal commas match
+    assert ungrounded_numbers("Low vitamin B12 and HbA1c over 2 to 3 months; T4 too.", q + ctx) == []
+    assert ungrounded_numbers("Your WBC is 7,800.", "WBC 7800 cells/uL") == []
+    assert ungrounded_numbers("Creatinine 0,9 mg/dL.", "Creatinine 0.9 mg/dL") == []
+    assert ungrounded_numbers("Take 500mg twice.", "Metformin 250 mg") == ["500"]

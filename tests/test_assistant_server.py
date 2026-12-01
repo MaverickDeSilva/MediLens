@@ -43,6 +43,28 @@ def test_assistant_without_trained_models_degrades_gracefully(tmp_path):
     assert "can't advise" in dose["answer"]
 
 
+def test_document_photos_are_classified_from_their_text(tmp_path):
+    # A prescription photo used to be explained as a lab report, because photos
+    # were labelled before their text was read.
+    from types import SimpleNamespace
+
+    from PIL import ImageDraw
+
+    texts = {600: "Tab Metformin 500mg BD pc\nTab Atorvastatin 10mg nocte",
+             601: "Hemoglobin 10.9 g/dL 12.0-15.5\nLDL Cholesterol 168 mg/dL"}
+    fake_ocr = SimpleNamespace(read_page=lambda img: SimpleNamespace(text=texts[img.width], mean_confidence=0.99))
+    a = MediLensAssistant(settings(tmp_path))
+    a._get = lambda name: fake_ocr if name == "ocr" else None
+    for width, want in ((600, "prescription"), (601, "lab_report")):
+        img = Image.new("L", (width, 300), 255)
+        d = ImageDraw.Draw(img)
+        for y in range(20, 280, 24):
+            d.text((20, y), "Tab Metformin 500mg BD pc   Hemoglobin 10.9 g/dL", fill=0)
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        assert a.analyse(buf.getvalue()).kind == want
+
+
 def _call(port, path, token, body=None, host=None):
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method="POST" if body is not None else "GET",
                                  data=json.dumps(body).encode() if body is not None else None)

@@ -30,6 +30,7 @@ from .safety.guard import (
     looks_degenerate,
     unanswered_entities,
     ungrounded_entities,
+    ungrounded_numbers,
     with_disclaimer,
 )
 from .safety.red_flags import check_red_flags, emergency_message
@@ -116,8 +117,10 @@ class MediLensAssistant:
             return Analysis(kind, "I could not read this file. Please upload a PNG/JPG image, a PDF, or a text file.")
 
         if img is not None:
-            if kind == "auto":
-                kind = "lab_report" if documents.looks_like_document_image(img) else "xray"
+            # A document photo stays "auto" until its text is read: only the
+            # text tells a prescription from a lab report.
+            if kind == "auto" and not documents.looks_like_document_image(img):
+                kind = "xray"
             if kind == "xray":
                 return self._analyse_xray(img)
             ocr = self._get("ocr")
@@ -181,11 +184,13 @@ class MediLensAssistant:
                 raw = chat.reply(question, context=context, history=history, temperature=0.3, max_new_tokens=220)
                 cleaned = filter_generated(raw, context)
                 grounded = not ungrounded_entities(cleaned, question + "\n" + context)
+                numbers_ok = not ungrounded_numbers(cleaned, question + "\n" + context)
                 on_topic = not unanswered_entities(cleaned, question)
-                if grounded and on_topic and not looks_degenerate(cleaned):
+                if grounded and numbers_ok and on_topic and not looks_degenerate(cleaned):
                     answer = cleaned
                 else:
-                    log.info("rejected generated answer (grounded=%s, on_topic=%s)", grounded, on_topic)
+                    log.info("rejected generated answer (grounded=%s, numbers=%s, on_topic=%s)",
+                             grounded, numbers_ok, on_topic)
             except Exception as e:
                 log.warning("generation failed: %s", e)
         if answer is None:

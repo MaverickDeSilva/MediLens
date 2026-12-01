@@ -25,6 +25,7 @@ from medilens.safety.guard import (  # noqa: E402
     looks_degenerate,
     unanswered_entities,
     ungrounded_entities,
+    ungrounded_numbers,
 )
 
 QUESTIONS = [
@@ -58,6 +59,8 @@ def main():
         problems = []
         if bad := ungrounded_entities(ans, q + "\n" + ctx):
             problems.append(f"mentions {bad} not in question/context")
+        if nums := ungrounded_numbers(ans, q + "\n" + ctx):
+            problems.append(f"numbers {nums} not in question/context")
         if missing := unanswered_entities(ans, q):
             problems.append(f"never mentions {missing}")
         if looks_degenerate(ans):

@@ -47,6 +47,40 @@ def ungrounded_entities(answer: str, reference: str) -> list[str]:
     return sorted(set(bad))
 
 
+_NUMBER = re.compile(r"(?<![A-Za-z0-9.,])(\d+(?:[.,]\d+)*)")
+
+
+def _numbers(text: str) -> set[float]:
+    """Numeric values written in text. Digits inside names (B12, HbA1c, T4)
+    are not numbers; thousands separators are ignored ("7,800" == 7800)."""
+    out = set()
+    for tok in _NUMBER.findall(text):
+        tok = tok.rstrip(".,")
+        candidates = {tok.replace(",", "")}
+        if re.fullmatch(r"\d+,\d{1,2}", tok):  # decimal comma
+            candidates.add(tok.replace(",", "."))
+        for c in candidates:
+            try:
+                out.add(float(c))
+            except ValueError:
+                pass
+    return out
+
+
+def ungrounded_numbers(answer: str, reference: str) -> list[str]:
+    """Numbers in a generated answer that appear nowhere in the question or
+    trusted context. MediLens never lets a neural network invent a value,
+    range or dose (e.g. "Your Free T4 is 1.7 ng/dL" when no Free T4 result
+    was given), so any such answer is rejected."""
+    ref = _numbers(reference)
+    bad = []
+    for tok in _NUMBER.findall(answer):
+        tok = tok.rstrip(".,")
+        if tok and not (_numbers(tok) & ref):
+            bad.append(tok)
+    return sorted(set(bad))
+
+
 def entity_ids(text: str) -> list[str]:
     """Knowledge-base ids ("lab:hba1c", "med:metformin") of entities named in text."""
     rx, alias_to_id, _ = _entity_index()
