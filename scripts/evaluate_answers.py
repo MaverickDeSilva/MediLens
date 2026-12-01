@@ -21,11 +21,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from medilens.assistant import MediLensAssistant  # noqa: E402
 from medilens.config import Settings  # noqa: E402
 from medilens.safety.guard import (  # noqa: E402
+    entity_ids,
     filter_generated,
     looks_degenerate,
     unanswered_entities,
     ungrounded_entities,
     ungrounded_numbers,
+    unsupported_sentences,
 )
 
 QUESTIONS = [
@@ -55,19 +57,23 @@ def main():
     for i, q in enumerate(q for q in qs if q.strip()):
         torch.manual_seed(i)
         ctx = "\n\n".join(f"{p.title}: {p.text}" for p, _ in assistant.retrieve(q, k=3))
+        linked = [assistant.index.by_id[e] for e in entity_ids(q) if e in assistant.index.by_id]
+        own = "\n\n".join(f"{p.title}: {p.text}" for p in linked) or ctx
         ans = filter_generated(chat.reply(q, context=ctx, temperature=0.3, max_new_tokens=220), ctx)
         problems = []
         if bad := ungrounded_entities(ans, q + "\n" + ctx):
             problems.append(f"mentions {bad} not in question/context")
         if nums := ungrounded_numbers(ans, q + "\n" + ctx):
             problems.append(f"numbers {nums} not in question/context")
+        if unsup := unsupported_sentences(ans, q + "\n" + own):
+            problems.append(f"unsupported by context: {unsup[0][:80]!r}")
         if missing := unanswered_entities(ans, q):
             problems.append(f"never mentions {missing}")
         if looks_degenerate(ans):
             problems.append("degenerate output")
         passed += not problems
         print(f"[{'ACCEPTED' if not problems else 'rejected'}] {q}")
-        print(f"    {ans[:300]}")
+        print(f"    {ans}")
         if problems:
             print(f"    reason: {'; '.join(problems)}")
     print(f"\n{passed}/{len(qs)} generated answers accepted. Check each accepted answer for correctness.")

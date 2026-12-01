@@ -159,3 +159,25 @@ def test_generated_answers_may_not_invent_numbers():
     assert ungrounded_numbers("Your WBC is 7,800.", "WBC 7800 cells/uL") == []
     assert ungrounded_numbers("Creatinine 0,9 mg/dL.", "Creatinine 0.9 mg/dL") == []
     assert ungrounded_numbers("Take 500mg twice.", "Metformin 250 mg") == ["500"]
+
+
+def test_generated_sentences_must_be_supported_by_the_context():
+    # Found in evaluation: asked about amlodipine, a model listed a steroid's side
+    # effects under amlodipine's brand name (Amlong), passing every entity check;
+    # asked about cetirizine, it used the loratadine passage that retrieval had
+    # also supplied. Sentences must come from the passage about what was asked.
+    from medilens.safety.guard import unsupported_sentences
+
+    q = "What are the side effects of amlodipine?"
+    own = ("Amlodipine (amlodipine, norvasc, amlong, amlodac) is a blood pressure medicine (calcium channel "
+           "blocker). Lowers high blood pressure and prevents chest pain (angina). Common side effects: "
+           "Ankle swelling, flushing, headache, dizziness. Do not stop suddenly without speaking to your doctor.")
+    wrong = ("Of course. Common side effects of Amlong include: Increased appetite, trouble sleeping, mood "
+             "changes, raised blood sugar. It can make infections more likely or harder to notice.")
+    right = ("Of course. Amlodipine is a blood pressure medicine (calcium channel blocker). Common side effects: "
+             "Ankle swelling, flushing, headache, dizziness. Always follow the instructions from your doctor or pharmacist.")
+    assert len(unsupported_sentences(wrong, q + own)) == 2
+    assert unsupported_sentences(right, q + own) == []
+    cetirizine = "Cetirizine (zyrtec) is an antihistamine (anti-allergy). Relieves allergy symptoms such as sneezing and hives."
+    copied = "Cetirizine is an antihistamine (non-drowsy). Relieves allergy symptoms and hives with little drowsiness."
+    assert unsupported_sentences(copied, "What is cetirizine used for?" + cetirizine)

@@ -81,6 +81,63 @@ def ungrounded_numbers(answer: str, reference: str) -> list[str]:
     return sorted(set(bad))
 
 
+# Fixed sentences the fine-tuning data uses to open and close answers. They are
+# safe whatever the context says, so they need no support from it.
+SAFE_SENTENCES = {
+    "sure.", "of course.", "here's a simple explanation.", "happy to help.",
+    "your doctor can tell you what this means for you personally.",
+    "please discuss this with your doctor, who knows your full health history.",
+    "it's a good idea to go over this with your doctor.",
+    "always follow the instructions from your doctor or pharmacist.",
+    "only a radiologist or doctor can confirm what an x-ray shows.",
+    "because it is far from the usual range, please contact your doctor today.",
+}
+_STOP = set("""
+about above after again against also always another because been before being below between both cannot
+could does doing done down during each from further have having here into itself just more most much must
+need needs often only other over same should some such than that their them then there these they this
+those through under until very were what when where which while will with would your yours yourself
+""".split())
+
+
+def _content_words(text: str) -> list[str]:
+    return [w.rstrip("s") for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in _STOP]
+
+
+def _trigrams(text: str) -> set[str]:
+    w = re.findall(r"[a-z0-9]+", text.lower())
+    return {" ".join(w[i:i + 3]) for i in range(len(w) - 2)}
+
+
+def unsupported_sentences(answer: str, reference: str, min_support: float = 0.5) -> list[str]:
+    """Generated sentences that are not built from the trusted reference: fewer
+    than half of their three-word sequences occur in it (for very short
+    sentences, fewer than 60% of their content words). Fixed safe opening and
+    closing sentences are exempt.
+
+    Pass the passages about the entity that was asked about, not every
+    retrieved passage: in evaluation, a model answered questions about folic
+    acid, amoxicillin and cetirizine with sentences copied from the uric acid,
+    co-amoxiclav and loratadine passages that retrieval had also supplied, and
+    asked about amlodipine it listed a steroid's side effects under one of
+    amlodipine's brand names. Paraphrases are rejected too; the user then gets
+    the curated text instead, trading some fluency for safety."""
+    ref_tri, ref_words = _trigrams(reference), set(_content_words(reference))
+    bad = []
+    for s in _sentences(answer):
+        if not s or s.strip().lower() in SAFE_SENTENCES:
+            continue
+        tri = _trigrams(s)
+        if tri:
+            ok = len(tri & ref_tri) / len(tri) >= min_support
+        else:
+            words = _content_words(s)
+            ok = not words or sum(w in ref_words for w in words) / len(words) >= 0.6
+        if not ok:
+            bad.append(s)
+    return bad
+
+
 def entity_ids(text: str) -> list[str]:
     """Knowledge-base ids ("lab:hba1c", "med:metformin") of entities named in text."""
     rx, alias_to_id, _ = _entity_index()

@@ -50,7 +50,7 @@ flowchart LR
 | **MediOCR** | CRNN (7-layer CNN + 2-layer BiLSTM) trained with CTC loss on unlimited synthetic report and prescription lines. | `medilens/ocr/` |
 | **MediXNet** | Residual CNN with squeeze-and-excitation attention; 14-finding multi-label chest X-ray classifier with per-finding calibrated thresholds and Grad-CAM. | `medilens/vision/` |
 | **Knowledge base** | 44 lab tests (ranges, unit conversions, guideline bands, critical values), 45 medicine groups, prescription abbreviations, 14 X-ray findings. | `medilens/knowledge/*.json` |
-| **Safety** | Emergency red flags, dose-change refusal, removal of unsupported dose instructions, grounding check (rejects answers naming a medicine/test not in the question or context), degenerate-output detection. | `medilens/safety/` |
+| **Safety** | Emergency red flags, dose-change refusal, removal of unsupported dose instructions, grounding checks (an answer is rejected if it names a medicine/test not in the question or context, contains a number that is not there, or has sentences not built from the passage about what was asked), degenerate-output detection. | `medilens/safety/` |
 | **Privacy** | Encrypted vault, offline network guard, local-only web server with token + Host checks + strict CSP. | `medilens/privacy/`, `medilens/app/` |
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
@@ -61,7 +61,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 git clone <this repo> && cd MediLens
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[pdf,dev]"
-pytest                                  # 52 tests, CPU only
+pytest                                  # 57 tests, CPU only
 ```
 
 The lab-report and prescription explainers work **immediately** on text and PDFs, with no trained model needed:
@@ -82,7 +82,7 @@ Trained weights ship in the [`models/`](models/) folder, so `git clone` (or `git
 
 | Model | Size | Can it be relied on? |
 |---|---|---|
-| Language model (MediGPT `tiny`, 2.4M params) + tokenizer | 4.8 MB | **No.** Small CPU-trained model; wrong answers are caught by the grounding check and replaced with curated facts |
+| Language model (MediGPT `tiny`, 2.4M params) + tokenizer | 4.8 MB | **No.** Small CPU-trained model; wrong answers are caught by the grounding checks and replaced with curated facts. A 27.8M-parameter `small` model was also trained but not released: with all guardrails it did no better (see the model card) |
 | Text reader for photos (MediOCR v0.2, 6.4M params) | 12.9 MB | **Not on its own.** Reads the demo report correctly under 16 kinds of photo damage (shadows, blur, a table around the page, boxed tables…; `scripts/evaluate_ocr.py`), but it was trained only on synthetic text and has not been tested on real reports. The app always asks you to check each number |
 | Chest X-ray (MediXNet) | not included | Needs real chest X-ray data and a GPU (see [docs/TRAINING.md](docs/TRAINING.md)) |
 

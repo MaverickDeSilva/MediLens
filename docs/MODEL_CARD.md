@@ -14,13 +14,15 @@ All three models are original architectures implemented in this repository and t
 | **v0.2.0** (current) | Tokenizer, MediGPT `tiny` | unchanged from v0.1.0 | A retrain with a 512-token context scored the same on `scripts/evaluate_answers.py` (6/16 accepted, all correct), so v0.1.0 was kept |
 | **v0.2.0** (current) | MediOCR (6.4M params) | + 1,800 steps (2,400 in total) on synthetic lines | Synthetic CER **2.4%** (91% of lines exact). With the v0.2 page clean-up, `scripts/evaluate_ocr.py` (demo report and prescription under 16 photo conditions): **176/176 lab values right, 0 wrong**; prescription CER 0% in 15 of 16 conditions (0.6% when tilted). v0.1.0 under the same test: 93/176 right, **46 wrong** |
 
+| not released | MediGPT `small` (27.8M params, 8,192-token BPE) | 1,400 pretraining steps on 6.5M tokens of knowledge-base + MedQuAD text (val loss 1.589), 1,200 fine-tuning steps on 23,909 conversations (val loss 0.851); 4-core CPU, about 6 hours | With every guardrail: 6/16 and 23/48 answers accepted, all correct (tiny: 6/16 and 24/48, all correct). Without the sentence-support check, 1 of its 7 accepted answers on the 16 questions was wrong (a steroid's side effects listed for amlodipine), and with a looser version of the check 3 of 26 on 48 questions (facts borrowed from another retrieved passage, e.g. loratadine's for cetirizine); this is why the check was added and tightened. Not better than tiny, larger and slower, so not released. It is far below compute-optimal (0.2 tokens per parameter instead of about 20) |
+
 ## MediGPT (language model)
 - **Type:** decoder-only transformer (RMSNorm, RoPE, GQA, SwiGLU), presets from 4.7M to 283M parameters.
 - **Tokenizer:** byte-level BPE trained from scratch.
 - **Training:** (1) next-token pretraining on general-English plus consumer-health text; (2) supervised fine-tuning on knowledge-base-grounded conversations and MedQuAD.
 - **Intended use:** rephrase verified facts provided as context into plain language; answer general health-literacy questions with retrieval.
 - **Out of scope:** diagnosis, dosing, emergencies, recalling exact reference values from memory.
-- **Metrics:** run `scripts/evaluate_answers.py` (generation + guardrails, as in the app). The key safety number is **wrong answers accepted**, which must be 0; it was 0/16 for v0.1.0 after the guardrail fix described below.
+- **Metrics:** run `scripts/evaluate_answers.py` (generation + guardrails, as in the app; `--questions` for your own list). The key safety number is **wrong answers accepted**, which must be 0; it was 0/16 for v0.1.0 after the guardrail fix described below.
 - **Guardrail fix (found by evaluation):** an off-topic answer to an X-ray question ("pleural effusion" answered about blood sugar/ESR) was initially accepted, because X-ray findings and short abbreviations weren't checked. Both are now covered and tested.
 - **Risks:** hallucination, outdated knowledge, English only.
 

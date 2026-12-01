@@ -31,6 +31,7 @@ from .safety.guard import (
     unanswered_entities,
     ungrounded_entities,
     ungrounded_numbers,
+    unsupported_sentences,
     with_disclaimer,
 )
 from .safety.red_flags import check_red_flags, emergency_message
@@ -176,6 +177,11 @@ class MediLensAssistant:
             context_parts.append("The person's document, as analysed:\n" + document.get("explanation", "")[:2500])
         context_parts += [f"{p.title}: {p.text}" for p, _ in hits]
         context = "\n\n".join(context_parts)
+        # Generated sentences must come from the passages about what was asked
+        # (plus the user's document), not from the other retrieved passages.
+        linked = [self.index.by_id[e] for e in entity_ids(question) if e in self.index.by_id]
+        own = "\n\n".join(([context_parts[0]] if document else []) + [f"{p.title}: {p.text}" for p in linked]) \
+            if linked else context
 
         answer = None
         chat = self._get("chat")
@@ -185,12 +191,13 @@ class MediLensAssistant:
                 cleaned = filter_generated(raw, context)
                 grounded = not ungrounded_entities(cleaned, question + "\n" + context)
                 numbers_ok = not ungrounded_numbers(cleaned, question + "\n" + context)
+                supported = not unsupported_sentences(cleaned, question + "\n" + own)
                 on_topic = not unanswered_entities(cleaned, question)
-                if grounded and numbers_ok and on_topic and not looks_degenerate(cleaned):
+                if grounded and numbers_ok and supported and on_topic and not looks_degenerate(cleaned):
                     answer = cleaned
                 else:
-                    log.info("rejected generated answer (grounded=%s, numbers=%s, on_topic=%s)",
-                             grounded, numbers_ok, on_topic)
+                    log.info("rejected generated answer (grounded=%s, numbers=%s, supported=%s, on_topic=%s)",
+                             grounded, numbers_ok, supported, on_topic)
             except Exception as e:
                 log.warning("generation failed: %s", e)
         if answer is None:
