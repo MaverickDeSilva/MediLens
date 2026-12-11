@@ -4,7 +4,7 @@ Every model in this package is defined here and trained from random
 initialisation; no pretrained or third-party model weights are used.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.5.0"
 
 DISCLAIMER = (
     "MediLens explains medical documents in plain language for general "

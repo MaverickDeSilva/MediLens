@@ -15,7 +15,7 @@ MediLens helps people without medical training understand their own health docum
 
 | Requirement | How MediLens does it |
 |---|---|
-| **Personal data stays personal** | Runs 100% offline on your computer. A process-wide network guard blocks every non-local connection, the web UI binds to `127.0.0.1` only, and documents are stored in an **AES-256-GCM encrypted vault** unlocked by your passphrase (scrypt key derivation). No accounts, no cloud, no telemetry. |
+| **Personal data stays personal** | Runs 100% offline on your computer. A process-wide network guard blocks every non-local connection, the web UI binds to `127.0.0.1` only, and documents are stored in an **AES-256-GCM encrypted vault** unlocked by your National ID and password (scrypt key derivation). The National ID is never stored, only a salted hash names your vault folder. No cloud accounts, no telemetry. |
 | **Our own model, not an existing one** | Every network (language model, OCR, X-ray CNN) and the tokenizer is **implemented in this repo and trained from random initialisation**. No pretrained weights, no third-party model downloads. PyTorch is used only as a maths library. |
 | **Doesn't make up numbers** | Values, units and ranges are parsed and interpreted by **deterministic code over a curated knowledge base**. The language model only explains verified facts given to it as context, and its output passes through guardrails. |
 | **Safe by design** | Red-flag detection (chest pain, stroke signs, overdose, self-harm…) runs *before* any model and points to emergency care. Requests to change doses are refused. Critical lab values are highlighted. |
@@ -61,7 +61,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 git clone <this repo> && cd MediLens
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[pdf,dev]"
-pytest                                  # 57 tests, CPU only
+pytest                                  # 63 tests, CPU only
 ```
 
 The lab-report and prescription explainers work **immediately** on text and PDFs, with no trained model needed:
@@ -73,6 +73,8 @@ medilens analyse examples/demo_prescription.txt
 medilens ask "What does a high TSH mean?"
 medilens serve                          # private web app at http://127.0.0.1:8765
 ```
+
+The web app is laid out like a phone app, with Home, Ask, Reports and More tabs and a + button to upload a report. To save reports, create an account with your **National ID** (Sri Lankan NIC, old `851234567V` or new `198512345678` format) and a password of 8 or more characters. Each National ID gets its own encrypted vault on this computer, so family members can use **Switch** to sign in to their own. You can also continue without an account; nothing is saved then.
 
 Reading photos uses the text-reading (OCR) model, X-rays need the X-ray model, and free-form answers use the language model. Small trained versions of the first two are included (see below); X-rays need training on real data.
 

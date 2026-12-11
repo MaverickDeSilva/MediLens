@@ -210,6 +210,21 @@ class Vault:
         aad = f"medilens:analysis:{doc_id}".encode()
         return json.loads(_open(self._key(), p.read_bytes(), aad))
 
+    # -------------------------------------------------------------- profile
+    def put_profile(self, profile: dict) -> None:
+        """Small encrypted record about the vault's owner (e.g. their name)."""
+        blob = _seal(self._key(), json.dumps(profile).encode(), b"medilens:profile")
+        _atomic_write(self.root / "profile.enc", blob)
+
+    def get_profile(self) -> dict:
+        p = self.root / "profile.enc"
+        if not p.exists():
+            return {}
+        try:
+            return json.loads(_open(self._key(), p.read_bytes(), b"medilens:profile"))
+        except InvalidTag:
+            raise VaultError("Profile is corrupted or was tampered with.") from None
+
     # ---------------------------------------------------------------- admin
     def change_passphrase(self, new_passphrase: str) -> None:
         if len(new_passphrase) < 8:

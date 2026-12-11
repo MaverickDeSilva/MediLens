@@ -1,6 +1,6 @@
 """Command-line interface.
 
-    medilens vault init                      create your encrypted vault
+    medilens vault init                      create your account (National ID + password)
     medilens analyse report.jpg --save       explain a document (optionally store it)
     medilens vault list | show ID | delete ID
     medilens ask "What does high LDL mean?" [--doc ID]
@@ -19,35 +19,49 @@ from datetime import datetime
 from pathlib import Path
 
 from .config import Settings
+from .privacy.accounts import AccountStore
 from .privacy.offline import enforce_offline
 from .privacy.vault import Vault, VaultError
 
 
-def _passphrase(confirm: bool = False) -> str:
-    env = os.environ.get("MEDILENS_PASSPHRASE")
-    if env:
-        return env
-    p = getpass.getpass("Vault passphrase: ")
-    if confirm and getpass.getpass("Repeat passphrase: ") != p:
-        sys.exit("Passphrases do not match.")
-    return p
+def _credentials(confirm: bool = False) -> tuple[str, str]:
+    """National ID and password, from MEDILENS_NIC / MEDILENS_PASSWORD or typed in."""
+    nic = os.environ.get("MEDILENS_NIC") or input("National ID: ")
+    pw = os.environ.get("MEDILENS_PASSWORD") or getpass.getpass("Password: ")
+    if confirm and not os.environ.get("MEDILENS_PASSWORD") and getpass.getpass("Repeat password: ") != pw:
+        sys.exit("Passwords do not match.")
+    return nic, pw
 
 
 def _open_vault(s: Settings) -> Vault:
     try:
-        return Vault.open(s.vault_dir, _passphrase())
+        return AccountStore(s.home).open(*_credentials())
     except VaultError as e:
         sys.exit(str(e))
 
 
 def cmd_vault(args, s: Settings):
+    accounts = AccountStore(s.home)
     if args.action == "init":
         try:
-            Vault.create(s.vault_dir, _passphrase(confirm=True))
+            nic, pw = _credentials(confirm=True)
+            name = os.environ.get("MEDILENS_NAME") or input("Your name (optional): ")
+            accounts.create(nic, pw, name)
         except VaultError as e:
             sys.exit(str(e))
-        print(f"Encrypted vault created at {s.vault_dir}\n"
-              "Remember your passphrase: it cannot be recovered, and without it the data is unreadable.")
+        print("Account created. Your documents will be encrypted with your National ID and password.\n"
+              "Remember your password: it cannot be recovered, and without it the data is unreadable.")
+        return
+    if args.action == "passwd":
+        nic, pw = _credentials()
+        new = getpass.getpass("New password: ")
+        if getpass.getpass("Repeat new password: ") != new:
+            sys.exit("Passwords do not match.")
+        try:
+            accounts.change_password(nic, pw, new)
+        except VaultError as e:
+            sys.exit(str(e))
+        print("Password changed.")
         return
     v = _open_vault(s)
     if args.action == "list":
@@ -67,12 +81,6 @@ def cmd_vault(args, s: Settings):
         out = Path(args.out or v.info(args.id)["name"])
         out.write_bytes(v.get(args.id))
         print(f"Decrypted copy written to {out}. Delete it when you are done.")
-    elif args.action == "passwd":
-        new = getpass.getpass("New passphrase: ")
-        if getpass.getpass("Repeat new passphrase: ") != new:
-            sys.exit("Passphrases do not match.")
-        v.change_passphrase(new)
-        print("Passphrase changed.")
 
 
 def cmd_analyse(args, s: Settings):
@@ -117,7 +125,7 @@ def cmd_status(args, s: Settings):
     from .assistant import MediLensAssistant
 
     st = MediLensAssistant(s).status()
-    print(json.dumps({**st, "vault": str(s.vault_dir), "vault_exists": Vault.exists(s.vault_dir)}, indent=2))
+    print(json.dumps({**st, "data_folder": str(s.home), "accounts_exist": AccountStore(s.home).any()}, indent=2))
 
 
 def cmd_serve(args, s: Settings):
@@ -136,7 +144,7 @@ def main(argv=None):
     p.add_argument("--home", help="data directory (default ~/.medilens)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    v = sub.add_parser("vault", help="manage your encrypted document vault")
+    v = sub.add_parser("vault", help="your account and encrypted documents (National ID + password)")
     v.add_argument("action", choices=["init", "list", "show", "delete", "export", "passwd"])
     v.add_argument("id", nargs="?")
     v.add_argument("--out")

@@ -205,3 +205,45 @@ def test_sibling_medicine_check():
     # cetirizine is not mistaken for levocetirizine, nor loratadine for desloratadine
     assert sibling_medicines("Levocetirizine is an antihistamine.", "Why was I given cetirizine?") == ["levocetirizine"]
     assert not sibling_medicines("Loratadine relieves allergy symptoms.", "Tell me about Desloratadine and loratadine.")
+
+
+def test_national_id_accounts(tmp_path):
+    from medilens.privacy.accounts import AccountError, AccountStore, import_legacy, normalise_nic
+
+    assert normalise_nic("85 1234567v") == "851234567V" and normalise_nic("198512345678") == "198512345678"
+    for bad in ("12345", "851234567A", "859994567V", "190012345678X"):
+        with pytest.raises(AccountError):
+            normalise_nic(bad)
+
+    store = AccountStore(tmp_path)
+    assert not store.any()
+    v = store.create("851234567V", "password one", "Akindu")
+    doc = v.add(b"hb 10.9", "report.txt")
+    assert store.any() and store.exists("851234567v")
+    with pytest.raises(AccountError):
+        store.create("851234567V", "another password")  # one account per National ID
+    with pytest.raises(AccountError):
+        store.open("851234567V", "wrong password")
+    with pytest.raises(AccountError):
+        store.open("198512345678", "password one")  # someone else's National ID
+    v2 = store.open("851234567V", "password one")
+    assert v2.get(doc) == b"hb 10.9" and v2.get_profile()["name"] == "Akindu"
+    # The National ID is never written to disk, in any form a search would find.
+    for f in (tmp_path / "accounts").rglob("*"):
+        if f.is_file():
+            data = f.read_bytes()
+            assert b"851234567" not in data and "851234567".encode("utf-16-le") not in data
+        assert "851234567" not in f.name
+    store.change_password("851234567V", "password one", "password two")
+    with pytest.raises(AccountError):
+        store.open("851234567V", "password one")
+    assert store.open("851234567V", "password two").get(doc) == b"hb 10.9"
+
+    # Reports from a vault made before National ID sign-in can be copied in.
+    old = Vault.create(tmp_path / "vault", "old passphrase")
+    old_id = old.add(b"old report", "old.txt", "lab_report")
+    old.put_analysis(old_id, {"explanation": "x"})
+    target = store.open("851234567V", "password two")
+    assert import_legacy(tmp_path / "vault", "old passphrase", target) == 1
+    new = [d for d in target.list() if d["name"] == "old.txt"][0]
+    assert target.get(new["id"]) == b"old report" and target.get_analysis(new["id"]) == {"explanation": "x"}

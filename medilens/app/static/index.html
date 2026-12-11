@@ -2,96 +2,264 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="medilens-token" content="__TOKEN__">
+  <meta name="color-scheme" content="light dark">
   <title>MediLens</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header>
-    <div class="brand">MediLens</div>
-    <div class="tag">Private health explainer · runs only on this computer</div>
-    <button id="lockBtn" class="ghost hidden">Lock vault</button>
-  </header>
+  <!-- Icons (drawn for MediLens; no files are loaded from other sites) -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/><path d="M8.5 8.5h7M8.5 11.5h4.5"/></symbol>
+    <symbol id="i-reports" viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="17" rx="2.5"/><path d="M9 4V2.8h6V4M8.5 17v-3M12 17v-6M15.5 17v-4"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="5" r="1.7"/><circle cx="12" cy="5" r="1.7"/><circle cx="19" cy="5" r="1.7"/><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/><circle cx="5" cy="19" r="1.7"/><circle cx="12" cy="19" r="1.7"/><circle cx="19" cy="19" r="1.7"/></g></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></symbol>
+    <symbol id="i-pill" viewBox="0 0 24 24"><rect x="2.8" y="8.2" width="18.4" height="7.6" rx="3.8" transform="rotate(-40 12 12)"/><path d="m9.2 8.7 6 5.5"/></symbol>
+    <symbol id="i-xray" viewBox="0 0 24 24"><path d="M12 3v18M8.5 6.5c-2.5.5-4 2.5-4.5 5M15.5 6.5c2.5.5 4 2.5 4.5 5M8.5 10c-2 .4-3.2 1.8-3.6 3.8M15.5 10c2 .4 3.2 1.8 3.6 3.8M8.5 13.6c-1.6.4-2.5 1.4-2.8 3M15.5 13.6c1.6.4 2.5 1.4 2.8 3"/></symbol>
+    <symbol id="i-letter" viewBox="0 0 24 24"><path d="M6 3h8l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4M8 12h8M8 15.5h8M8 8.5h3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-6 16-2.5-6.5z"/><path d="m11.5 13.5 3-3"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9"/></symbol>
+    <symbol id="i-lens" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5M7.5 10.5h1.3l1-2.2 1.4 4.4 1-2.2h1.3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  </svg>
 
-  <main>
-    <section id="unlock" class="card">
-      <h2 id="unlockTitle">Unlock your private vault</h2>
-      <p id="unlockHelp" class="muted">Your documents are encrypted with this passphrase. It is never stored and cannot be recovered.</p>
-      <form id="unlockForm">
-        <input id="pass" type="password" autocomplete="current-password" placeholder="Passphrase (8+ characters)" minlength="8" required>
-        <button type="submit">Unlock</button>
+  <!-- Sign in / create account -->
+  <section id="signin" class="signin hidden">
+    <div class="brand-mark"><svg class="ico"><use href="#i-lens"/></svg></div>
+    <h1 class="brand">MediLens</h1>
+    <p class="muted center">Understand your health documents in plain language. Everything stays on this computer.</p>
+    <div class="card auth">
+      <div class="seg" role="tablist">
+        <button type="button" id="tabSignin" class="on" role="tab" aria-selected="true">Sign in</button>
+        <button type="button" id="tabSignup" role="tab" aria-selected="false">Create account</button>
+      </div>
+      <form id="authForm" novalidate>
+        <label>National ID
+          <input id="nic" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="e.g. 851234567V or 198512345678" required>
+        </label>
+        <label id="nameRow" class="hidden">Your name
+          <input id="name" autocomplete="name" maxlength="60" placeholder="Optional, used to greet you">
+        </label>
+        <label>Password
+          <input id="pw" type="password" autocomplete="current-password" minlength="8" required>
+        </label>
+        <label id="pw2Row" class="hidden">Repeat password
+          <input id="pw2" type="password" autocomplete="new-password" minlength="8">
+        </label>
+        <p id="authErr" class="error" role="alert"></p>
+        <button type="submit" class="primary big" id="authBtn">Sign in</button>
       </form>
-      <p class="muted small">You can also use MediLens without saving anything: <a href="#" id="skipVault">continue without vault</a>.</p>
-      <p id="unlockErr" class="error"></p>
+      <p class="muted small" id="authHelp">Your National ID is never stored: it is kept only as a scrambled code that unlocks your encrypted reports.</p>
+    </div>
+    <button type="button" class="link" id="guestBtn">Continue without an account</button>
+  </section>
+
+  <!-- The app -->
+  <div id="app" class="hidden">
+    <!-- Home -->
+    <section id="home" class="screen">
+      <header class="hello">
+        <div class="avatar" id="avatar" aria-hidden="true">G</div>
+        <div class="hello-text">
+          <div class="hello-small">Ayubowan!</div>
+          <div class="hello-name" id="helloName">Guest</div>
+        </div>
+        <button type="button" class="switch" id="switchBtn" aria-label="Switch account">
+          <span class="avatar sm" id="switchAvatar" aria-hidden="true">G</span>
+          <span>Switch</span>
+          <svg class="ico sm"><use href="#i-down"/></svg>
+        </button>
+      </header>
+
+      <div class="welcome">
+        <div class="welcome-top">
+          <h2>Welcome to MediLens!</h2>
+          <p>Your private guide to lab reports, prescriptions and X-rays.</p>
+        </div>
+        <div class="welcome-bottom">
+          <h3>What MediLens explains</h3>
+          <div class="chips">
+            <span class="chip"><svg class="ico sm"><use href="#i-drop"/></svg>Lab reports</span>
+            <span class="chip"><svg class="ico sm"><use href="#i-pill"/></svg>Prescriptions</span>
+            <span class="chip"><svg class="ico sm"><use href="#i-xray"/></svg>Chest X-rays</span>
+            <span class="chip"><svg class="ico sm"><use href="#i-letter"/></svg>Letters</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="upload-card">
+        <h2 id="uploadHeadline">Upload your first medical report to understand it</h2>
+        <button type="button" class="primary big" id="homeUpload">Upload a report</button>
+        <svg class="art" viewBox="0 0 320 170" role="img" aria-label="A report being read through a magnifying lens">
+          <rect x="70" y="18" width="120" height="146" rx="12" class="art-paper"/>
+          <rect x="88" y="40" width="58" height="8" rx="4" class="art-ink"/>
+          <rect x="88" y="62" width="84" height="6" rx="3" class="art-line"/>
+          <rect x="88" y="78" width="70" height="6" rx="3" class="art-line"/>
+          <rect x="88" y="94" width="80" height="6" rx="3" class="art-line"/>
+          <rect x="88" y="110" width="52" height="6" rx="3" class="art-line"/>
+          <rect x="88" y="132" width="34" height="14" rx="7" class="art-chip"/>
+          <circle cx="206" cy="96" r="42" class="art-lens"/>
+          <path d="M182 98h10l7-15 9 28 7-13h13" class="art-pulse"/>
+          <path d="m236 126 30 30" class="art-handle"/>
+          <circle cx="262" cy="40" r="16" class="art-dot"/>
+          <path d="M255 40h14M262 33v14" class="art-plus"/>
+        </svg>
+      </div>
+
+      <div id="recentBox" class="hidden">
+        <div class="section-head"><h3>Recent reports</h3><a href="#reports" class="link">See all</a></div>
+        <ul id="recentList" class="report-list"></ul>
+      </div>
     </section>
 
-    <section id="workspace" class="hidden">
-      <div class="grid">
-        <div class="card">
-          <h2>Explain a document</h2>
-          <form id="uploadForm">
-            <label class="drop" id="drop">
-              <input id="file" type="file" accept="image/*,.pdf,.txt" required>
-              <span id="dropText">Choose or drop a lab report, prescription or chest X-ray</span>
-            </label>
-            <div class="row">
-              <label>Type
-                <select id="kind">
-                  <option value="auto">Detect automatically</option>
-                  <option value="lab_report">Lab report</option>
-                  <option value="prescription">Prescription</option>
-                  <option value="xray">Chest X-ray</option>
-                </select>
-              </label>
-              <label>Sex (for reference ranges)
-                <select id="sex">
-                  <option value="">Not specified</option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                </select>
-              </label>
-            </div>
-            <label class="check"><input id="save" type="checkbox"> Save encrypted copy to my vault</label>
-            <button type="submit" id="analyseBtn">Explain</button>
-          </form>
-          <p class="muted small">Or paste text from a report/prescription:</p>
+    <!-- Ask -->
+    <section id="ask" class="screen hidden">
+      <h1 class="page-title">Ask</h1>
+      <p class="muted">Ask about tests, medicines and X-ray findings. Answers come from MediLens's own knowledge base, on this computer.</p>
+      <div id="askContext" class="context hidden">
+        <span>About: <strong id="askContextName"></strong></span>
+        <button type="button" class="icon-btn" id="clearContext" aria-label="Stop asking about this report"><svg class="ico sm"><use href="#i-close"/></svg></button>
+      </div>
+      <div id="suggest" class="suggest">
+        <button type="button" class="chip light">What does a high LDL mean?</button>
+        <button type="button" class="chip light">What is HbA1c?</button>
+        <button type="button" class="chip light">What is metformin used for?</button>
+      </div>
+      <div id="chat" class="chat" aria-live="polite"></div>
+      <form id="askForm" class="ask-bar">
+        <input id="question" placeholder="Type your question" autocomplete="off" aria-label="Your question" required>
+        <button type="submit" class="send" aria-label="Send"><svg class="ico"><use href="#i-send"/></svg></button>
+      </form>
+    </section>
+
+    <!-- Reports -->
+    <section id="reports" class="screen hidden">
+      <h1 class="page-title">Reports</h1>
+      <div class="disclaimer">
+        <div class="d-title">Disclaimer</div>
+        <p>MediLens explains medical documents for general understanding only. It is not a doctor, does not diagnose
+          and can be wrong. Always discuss your results with a qualified healthcare professional.
+          <a href="#" id="fullDisclaimer">See full disclaimer</a></p>
+      </div>
+      <ul id="reportList" class="report-list"></ul>
+      <div id="reportsEmpty" class="empty hidden">
+        <h2>No reports yet</h2>
+        <p>Reports you save appear here. Upload your first report to get started.</p>
+      </div>
+      <div id="reportsGuest" class="empty hidden">
+        <h2>Sign in to keep your reports</h2>
+        <p>Without an account, explanations are not saved. Sign in to keep an encrypted copy on this computer.</p>
+        <button type="button" class="primary" id="reportsSignin">Sign in</button>
+      </div>
+    </section>
+
+    <!-- More -->
+    <section id="more" class="screen hidden">
+      <h1 class="page-title">More</h1>
+      <ul class="menu">
+        <li class="acct"><button type="button" data-act="profile"><span>Profile</span><span class="menu-sub" id="menuName"></span><svg class="ico sm"><use href="#i-right"/></svg></button></li>
+        <li class="acct"><button type="button" data-act="password"><span>Change password</span><svg class="ico sm"><use href="#i-right"/></svg></button></li>
+        <li class="acct hidden" id="menuImport"><button type="button" data-act="import"><span>Import from an older vault</span><svg class="ico sm"><use href="#i-right"/></svg></button></li>
+        <li><button type="button" data-act="models"><span>Trained models</span><span class="badge" id="modelBadge"></span><svg class="ico sm"><use href="#i-right"/></svg></button></li>
+        <li><button type="button" data-act="privacy"><span>How your data is protected</span><svg class="ico sm"><use href="#i-right"/></svg></button></li>
+        <li><button type="button" data-act="sources"><span>Sources of information</span><svg class="ico sm"><use href="#i-right"/></svg></button></li>
+        <li><button type="button" data-act="about"><span>About MediLens</span><svg class="ico sm"><use href="#i-right"/></svg></button></li>
+        <li><button type="button" data-act="signout" class="danger"><span id="signoutLabel">Sign out</span><svg class="ico"><use href="#i-logout"/></svg></button></li>
+      </ul>
+      <p class="muted version">App version <span id="version"></span></p>
+    </section>
+
+    <!-- One report -->
+    <section id="report" class="screen hidden">
+      <button type="button" class="back" id="backBtn"><svg class="ico sm"><use href="#i-left"/></svg>Back</button>
+      <div class="report-head">
+        <h1 class="page-title sm" id="reportTitle">Explanation</h1>
+        <span id="resultKind" class="pill"></span>
+      </div>
+      <p class="muted" id="reportMeta"></p>
+      <div id="warnings"></div>
+      <img id="heatmap" class="hidden" alt="Where the X-ray model looked">
+      <div class="card md" id="result"></div>
+      <details id="rawBox" class="card raw hidden"><summary>Text MediLens read from your document</summary><pre id="raw"></pre></details>
+      <div class="actions">
+        <button type="button" class="primary" id="askAbout">Ask about this report</button>
+        <button type="button" class="ghost danger hidden" id="deleteReport">Delete report</button>
+      </div>
+    </section>
+
+    <button type="button" class="fab" id="fab" aria-label="Upload a report"><svg class="ico"><use href="#i-plus"/></svg></button>
+
+    <nav class="tabbar" aria-label="Main">
+      <a href="#home" data-tab="home"><svg class="ico"><use href="#i-home"/></svg><span>Home</span></a>
+      <a href="#ask" data-tab="ask"><svg class="ico"><use href="#i-chat"/></svg><span>Ask</span></a>
+      <a href="#reports" data-tab="reports"><svg class="ico"><use href="#i-reports"/></svg><span>Reports</span></a>
+      <a href="#more" data-tab="more"><svg class="ico"><use href="#i-more"/></svg><span>More</span></a>
+    </nav>
+  </div>
+
+  <!-- Upload sheet -->
+  <div id="uploadSheet" class="sheet-wrap hidden">
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+      <div class="sheet-head">
+        <h2 id="uploadTitle">Explain a document</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+      </div>
+      <form id="uploadForm">
+        <label class="drop" id="drop">
+          <input id="file" type="file" accept="image/*,.pdf,.txt">
+          <svg class="ico lg"><use href="#i-upload"/></svg>
+          <span id="dropText">Choose or drop a lab report, prescription, letter or chest X-ray</span>
+          <span class="muted small">Photo, PDF or text file</span>
+        </label>
+        <details class="paste">
+          <summary>Or paste text instead</summary>
           <textarea id="pasted" rows="4" placeholder="e.g. Hemoglobin 10.9 g/dL 12.0-15.5"></textarea>
-          <button id="pasteBtn" class="ghost">Explain pasted text</button>
+        </details>
+        <div class="row">
+          <label>Type
+            <select id="kind">
+              <option value="auto">Detect automatically</option>
+              <option value="lab_report">Lab report</option>
+              <option value="prescription">Prescription</option>
+              <option value="xray">Chest X-ray</option>
+            </select>
+          </label>
+          <label>Sex (for reference ranges)
+            <select id="sex">
+              <option value="">Not specified</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </label>
         </div>
+        <label class="check" id="saveRow"><input id="save" type="checkbox" checked> Save an encrypted copy to my reports</label>
+        <p id="uploadErr" class="error" role="alert"></p>
+        <button type="submit" class="primary big" id="analyseBtn">Explain</button>
+      </form>
+    </div>
+  </div>
 
-        <div class="card" id="vaultCard">
-          <h2>My vault</h2>
-          <ul id="docs" class="docs"><li class="muted">Locked</li></ul>
-        </div>
+  <!-- General-purpose sheet (settings, information) -->
+  <div id="infoSheet" class="sheet-wrap hidden">
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+      <div class="sheet-head">
+        <h2 id="infoTitle"></h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>
       </div>
+      <div id="infoBody"></div>
+    </div>
+  </div>
 
-      <div class="card hidden" id="resultCard">
-        <div class="result-head">
-          <h2 id="resultTitle">Explanation</h2>
-          <span id="resultKind" class="pill"></span>
-        </div>
-        <div id="warnings"></div>
-        <img id="heatmap" class="hidden" alt="Model attention heatmap over the X-ray">
-        <div id="result" class="md"></div>
-        <details id="rawBox" class="hidden"><summary>Text the AI read from your document</summary><pre id="raw"></pre></details>
-      </div>
-
-      <div class="card">
-        <h2>Ask a question</h2>
-        <div id="chat" class="chat"></div>
-        <form id="askForm" class="row">
-          <input id="question" placeholder="e.g. What can I do about high LDL cholesterol?" autocomplete="off" required>
-          <button type="submit">Ask</button>
-        </form>
-      </div>
-    </section>
-
-    <footer class="muted small">
-      MediLens explains medical documents for general understanding only. It is not a doctor, does not diagnose,
-      and can be wrong. In an emergency, contact your local emergency number immediately.
-    </footer>
-  </main>
   <script src="/app.js"></script>
 </body>
 </html>

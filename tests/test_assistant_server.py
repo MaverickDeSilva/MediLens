@@ -90,8 +90,16 @@ def test_server_security_and_flow(tmp_path):
         assert _call(port, "/api/status", "wrong")[0] == 401
         assert _call(port, "/api/status", state.token, host="evil.example:80")[0] == 403  # DNS rebinding
         code, st = _call(port, "/api/status", state.token)
-        assert code == 200 and st["unlocked"] is False
-        assert _call(port, "/api/unlock", state.token, {"passphrase": "test passphrase"})[0] == 200
+        assert code == 200 and st["unlocked"] is False and st["accounts_exist"] is False
+        assert _call(port, "/api/documents", state.token)[0] == 403  # not signed in
+        acct = {"nic": "851234567V", "password": "test password", "name": "Akindu"}
+        assert _call(port, "/api/signup", state.token, acct)[0] == 200
+        assert _call(port, "/api/signout", state.token, {})[0] == 200
+        assert _call(port, "/api/signin", state.token, {**acct, "password": "wrong password"})[0] == 400
+        code, r = _call(port, "/api/signin", state.token, {"nic": "85 1234567v", "password": "test password"})
+        assert code == 200 and r["name"] == "Akindu"
+        code, st = _call(port, "/api/status", state.token)
+        assert st["unlocked"] and st["accounts_exist"] and st["name"] == "Akindu"
         data = base64.b64encode(b"Hemoglobin 10.9 g/dL 12.0-15.5").decode()
         code, res = _call(port, "/api/analyse", state.token, {"data_b64": data, "filename": "r.txt", "save": True})
         assert code == 200 and res["doc_id"]
@@ -100,6 +108,9 @@ def test_server_security_and_flow(tmp_path):
         code, ans = _call(port, "/api/ask", state.token, {"question": "Why is my hemoglobin low?", "doc_id": res["doc_id"]})
         assert code == 200 and ans["answer"]
         assert _call(port, f"/api/documents/{res['doc_id']}/delete", state.token, {})[0] == 200
+        assert _call(port, "/api/password", state.token, {"current": "test password", "new": "new password"})[0] == 200
+        assert _call(port, "/api/signout", state.token, {})[0] == 200
+        assert _call(port, "/api/signin", state.token, {"nic": "851234567V", "password": "new password"})[0] == 200
     finally:
         httpd.shutdown()
 

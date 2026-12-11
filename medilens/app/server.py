@@ -25,6 +25,8 @@ from pathlib import Path
 
 from ..assistant import MediLensAssistant
 from ..config import Settings
+from .. import __version__
+from ..privacy.accounts import AccountStore, import_legacy
 from ..privacy.offline import enforce_offline
 from ..privacy.vault import Vault, VaultError
 
@@ -39,8 +41,19 @@ class AppState:
         self.settings = settings
         self.token = secrets.token_urlsafe(32)
         self.assistant = MediLensAssistant(settings)
+        self.accounts = AccountStore(settings.home)
         self.vault: Vault | None = None
+        self.nic: str | None = None  # kept in memory only while signed in (needed to change the password)
         self.lock = threading.Lock()
+
+    def sign_in(self, vault: Vault, nic: str):
+        self.sign_out()
+        self.vault, self.nic = vault, nic
+
+    def sign_out(self):
+        if self.vault:
+            self.vault.lock()
+        self.vault = self.nic = None
 
 
 def make_handler(state: AppState, port: int):
@@ -86,7 +99,7 @@ def make_handler(state: AppState, port: int):
 
         def _need_vault(self) -> Vault:
             if state.vault is None:
-                raise PermissionError("Vault is locked.")
+                raise PermissionError("Please sign in first.")
             return state.vault
 
         # ------------------------------------------------------------ routes
@@ -109,8 +122,11 @@ def make_handler(state: AppState, port: int):
                 if self.path == "/api/status":
                     return self._json({
                         **state.assistant.status(),
-                        "vault_exists": Vault.exists(state.settings.vault_dir),
+                        "version": __version__,
+                        "accounts_exist": state.accounts.any(),
                         "unlocked": state.vault is not None,
+                        "name": state.vault.get_profile().get("name", "") if state.vault else "",
+                        "legacy_vault": Vault.exists(state.settings.vault_dir),
                     })
                 if self.path == "/api/documents":
                     return self._json(self._need_vault().list())
@@ -142,16 +158,29 @@ def make_handler(state: AppState, port: int):
 
         def _post(self, body: dict):
             path = self.path
-            if path == "/api/unlock":
-                pw = body.get("passphrase", "")
-                vd = state.settings.vault_dir
-                state.vault = Vault.open(vd, pw) if Vault.exists(vd) else Vault.create(vd, pw)
+            if path in ("/api/signup", "/api/signin"):
+                nic, pw = str(body.get("nic", "")), str(body.get("password", ""))
+                if path == "/api/signup":
+                    v = state.accounts.create(nic, pw, str(body.get("name", "")))
+                else:
+                    v = state.accounts.open(nic, pw)
+                state.sign_in(v, nic)
+                return self._json({"ok": True, "name": v.get_profile().get("name", "")})
+            if path == "/api/signout":
+                state.sign_out()
                 return self._json({"ok": True})
-            if path == "/api/lock":
-                if state.vault:
-                    state.vault.lock()
-                state.vault = None
+            if path == "/api/password":
+                self._need_vault()
+                v = state.accounts.change_password(state.nic, str(body.get("current", "")), str(body.get("new", "")))
+                state.sign_in(v, state.nic)
                 return self._json({"ok": True})
+            if path == "/api/profile":
+                v = self._need_vault()
+                v.put_profile({**v.get_profile(), "name": " ".join(str(body.get("name", "")).split())[:60]})
+                return self._json({"ok": True})
+            if path == "/api/import-legacy":
+                n = import_legacy(state.settings.vault_dir, str(body.get("passphrase", "")), self._need_vault())
+                return self._json({"ok": True, "imported": n})
             if path == "/api/analyse":
                 data = base64.b64decode(body["data_b64"])
                 a = state.assistant.analyse(data, kind=body.get("kind", "auto"), sex=body.get("sex") or None)
@@ -195,6 +224,5 @@ def serve(settings: Settings, port: int = 8765, open_browser: bool = True):
     except KeyboardInterrupt:
         pass
     finally:
-        if state.vault:
-            state.vault.lock()
+        state.sign_out()
         httpd.server_close()
