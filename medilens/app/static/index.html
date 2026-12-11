@@ -123,18 +123,16 @@
     <!-- Ask -->
     <section id="ask" class="screen hidden">
       <h1 class="page-title">Ask</h1>
-      <p class="muted">Ask about tests, medicines and X-ray findings. Answers come from MediLens's own knowledge base, on this computer.</p>
+      <p class="muted" id="askIntro">Upload a report with the + button below: MediLens explains it first, then you can ask about it.
+        You can also ask about any test, medicine or X-ray finding. Answers come from MediLens's own knowledge base, on this computer.</p>
       <div id="askContext" class="context hidden">
         <span>About: <strong id="askContextName"></strong></span>
         <button type="button" class="icon-btn" id="clearContext" aria-label="Stop asking about this report"><svg class="ico sm"><use href="#i-close"/></svg></button>
       </div>
-      <div id="suggest" class="suggest">
-        <button type="button" class="chip light">What does a high LDL mean?</button>
-        <button type="button" class="chip light">What is HbA1c?</button>
-        <button type="button" class="chip light">What is metformin used for?</button>
-      </div>
       <div id="chat" class="chat" aria-live="polite"></div>
+      <div id="suggest" class="suggest"></div>
       <form id="askForm" class="ask-bar">
+        <button type="button" class="attach" id="askAttach" aria-label="Upload a report to explain"><svg class="ico"><use href="#i-plus"/></svg></button>
         <input id="question" placeholder="Type your question" autocomplete="off" aria-label="Your question" required>
         <button type="submit" class="send" aria-label="Send"><svg class="ico"><use href="#i-send"/></svg></button>
       </form>

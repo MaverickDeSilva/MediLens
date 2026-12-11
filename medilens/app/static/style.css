@@ -155,6 +155,11 @@ label.check input { width: 20px; height: 20px; accent-color: var(--accent); }
 .ask-bar { position: fixed; z-index: 19; left: 50%; transform: translateX(-50%); bottom: calc(88px + env(safe-area-inset-bottom));
   width: min(528px, calc(100% - 24px)); display: flex; gap: 8px; padding: 10px 0 12px; background: var(--bg); }
 .ask-bar input { border-radius: 999px; background: var(--card); padding: 14px 18px; }
+.attach { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--card);
+  color: var(--accent); display: grid; place-items: center; }
+.msg.explain { max-width: 100%; justify-self: stretch; scroll-margin-top: 16px; }
+.msg-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.msg .warn { margin: 6px 0; }
 .send { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
 
 /* more */

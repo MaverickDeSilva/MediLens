@@ -7,7 +7,9 @@ const TABS = ["home", "ask", "reports", "more"];
 const KIND_NAMES = { lab_report: "Lab report", prescription: "Prescription", xray: "Chest X-ray", letter: "Letter or report" };
 const KIND_ICONS = { lab_report: "i-drop", prescription: "i-pill", xray: "i-xray", letter: "i-letter" };
 
-const app = { status: null, signedIn: false, guest: false, name: "", reports: [], current: null, askDoc: null, lastTab: "home" };
+const app = { status: null, signedIn: false, guest: false, name: "", reports: [], current: null, askDoc: null, lastTab: "home",
+  uploadTarget: "page", explainedKey: null };
+const GENERAL_SUGGESTIONS = ["What does a high LDL mean?", "What is HbA1c?", "What is metformin used for?"];
 
 async function api(path, body) {
   const opts = { headers: { "X-MediLens-Token": TOKEN } };
@@ -139,10 +141,9 @@ $("authForm").onsubmit = async (e) => {
 $("guestBtn").onclick = () => enterApp(false, "");
 
 function showSignin() {
-  Object.assign(app, { signedIn: false, guest: false, name: "", reports: [], current: null });
-  clearContext();
+  Object.assign(app, { signedIn: false, guest: false, name: "", reports: [], current: null, explainedKey: null });
   $("chat").innerHTML = "";
-  $("suggest").classList.remove("hidden");
+  clearContext();
   $("app").classList.add("hidden");
   $("signin").classList.remove("hidden");
   setMode(app.status && app.status.accounts_exist ? "signin" : "signup");
@@ -214,8 +215,13 @@ async function openReport(id) {
   }
 }
 
-function showResult(a, info) {
+function setCurrent(a, info) {
   app.current = { ...a, doc_id: (info && info.id) || a.doc_id || null, name: (info && info.name) || a.filename || "This report" };
+  return app.current;
+}
+
+function showResult(a, info) {
+  setCurrent(a, info);
   $("reportTitle").textContent = "Explanation";
   $("resultKind").textContent = KIND_NAMES[a.kind] || a.kind;
   $("reportMeta").textContent = info
@@ -234,7 +240,7 @@ function showResult(a, info) {
 }
 
 $("backBtn").onclick = () => go(app.lastTab || "home");
-$("askAbout").onclick = () => { setContext(app.current); go("ask"); };
+$("askAbout").onclick = () => { setContext(app.current); go("ask"); explainInChat(app.current); };
 $("deleteReport").onclick = async () => {
   const c = app.current;
   if (!c || !c.doc_id || !confirm(`Permanently delete "${c.name}"?`)) return;
@@ -270,12 +276,15 @@ function info(title, html) {
 }
 
 // ------------------------------------------------------------------- upload
-function openUpload() {
+// Uploading from the Ask tab explains the report in the conversation; elsewhere it opens the report page.
+function openUpload(target) {
+  app.uploadTarget = target;
   $("uploadErr").textContent = "";
   openSheet("uploadSheet");
 }
-$("fab").onclick = openUpload;
-$("homeUpload").onclick = openUpload;
+$("fab").onclick = () => openUpload("page");
+$("homeUpload").onclick = () => openUpload("page");
+$("askAttach").onclick = () => openUpload("ask");
 
 function resetUpload() {
   $("file").value = "";
@@ -312,7 +321,13 @@ $("uploadForm").onsubmit = async (e) => {
     closeSheet("uploadSheet");
     resetUpload();
     if (a.doc_id) await refreshReports();
-    showResult(a, a.doc_id ? app.reports.find((d) => d.id === a.doc_id) : null);
+    const info = a.doc_id ? app.reports.find((d) => d.id === a.doc_id) : null;
+    if (app.uploadTarget === "ask") {
+      setContext(setCurrent(a, info));
+      explainInChat(app.current);
+    } else {
+      showResult(a, info);
+    }
   } catch (err) {
     $("uploadErr").textContent = err.message;
   } finally {
@@ -329,15 +344,73 @@ function setContext(cur) {
 function clearContext() {
   app.askDoc = null;
   $("askContext").classList.add("hidden");
+  renderSuggestions(GENERAL_SUGGESTIONS);
+}
+
+function renderSuggestions(list) {
+  const box = $("suggest");
+  box.innerHTML = "";
+  for (const q of list) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip light";
+    b.textContent = q;
+    b.onclick = () => ask(q);
+    box.append(b);
+  }
+  box.classList.toggle("hidden", !list.length);
+}
+
+// The medicine as the prescription names it. Some knowledge-base entries group several medicines
+// ("Atorvastatin / Rosuvastatin / Simvastatin (statins)"), so use the one on the prescription line.
+function writtenName(item) {
+  const line = (item.raw_line || "").toLowerCase();
+  const parts = item.name.split(/[()/]/).map((x) => x.trim()).filter(Boolean);
+  const hit = parts.find((x) => line.includes(x.toLowerCase()));
+  if (hit) return hit;
+  const words = [];
+  for (const w of (item.raw_line || "").split(/\s+/)) {
+    if (/\d/.test(w)) break;
+    if (!/^(tab|tabs|cap|caps|inj|syr|syp)\.?$/i.test(w)) words.push(w);
+  }
+  return words.join(" ") || parts[0];
+}
+
+// Questions about this report's own results, e.g. "What does a low Hemoglobin mean?"
+function reportSuggestions(cur) {
+  const s = cur.structured || {}, out = [];
+  if (cur.kind === "lab_report") {
+    for (const r of s.results || []) {
+      if (/low|high/.test(r.status || "")) out.push(`What does a ${r.status.includes("low") ? "low" : "high"} ${r.name} mean?`);
+    }
+  } else if (cur.kind === "prescription") {
+    for (const i of s.items || []) out.push(`What is ${writtenName(i)} used for?`);
+  }
+  return [...new Set(out)].slice(0, 3);
+}
+
+// Show the report's explanation in the conversation before any question about it.
+function explainInChat(cur) {
+  const key = cur.doc_id || cur;
+  if (app.explainedKey === key) return;
+  app.explainedKey = key;
+  const head = `<div class="msg-head"><strong>${esc(cur.name)}</strong><span class="pill">${esc(KIND_NAMES[cur.kind] || cur.kind)}</span></div>`;
+  const warns = (cur.warnings || []).map((w) => `<div class="warn">${esc(w)}</div>`).join("");
+  const note = cur.doc_id ? "Saved to your reports." : "Not saved.";
+  addMsg("bot explain", `${head}${warns}${md(cur.explanation + "\n\n_" + (cur.disclaimer || "") + "_")}`
+    + `<div class="src">${note} Ask me anything about this report below.</div>`, true);
+  renderSuggestions(reportSuggestions(cur));
 }
 $("clearContext").onclick = clearContext;
 
-function addMsg(cls, html) {
+function addMsg(cls, html, toTop = false) {
   const div = document.createElement("div");
   div.className = `msg ${cls}`;
   div.innerHTML = html;
   $("chat").append(div);
-  div.scrollIntoView({ block: "nearest" });
+  // A long explanation is shown from its start; after switching tabs, wait for the tab to be drawn.
+  if (toTop) setTimeout(() => div.scrollIntoView({ block: "start", behavior: "smooth" }), 120);
+  else div.scrollIntoView({ block: "nearest" });
 }
 
 async function ask(q) {
@@ -361,7 +434,7 @@ $("askForm").onsubmit = (e) => {
   $("question").value = "";
   ask(q);
 };
-for (const chip of $("suggest").querySelectorAll("button")) chip.onclick = () => ask(chip.textContent);
+renderSuggestions(GENERAL_SUGGESTIONS);
 
 // --------------------------------------------------------------------- more
 function modelRows(st) {
