@@ -216,9 +216,11 @@ def _undecodable_glyphs(reader) -> dict[str, int]:
 def looks_like_prose(text: str) -> bool:
     """Letters, discharge summaries and case reports are written in sentences;
     lab reports and prescriptions are lists of short lines."""
-    lines = [line for line in text.splitlines() if line.strip()]
-    long = sum(len(line.split()) >= 12 for line in lines)
-    return long >= 2 and long >= 0.4 * len(lines)
+    counts = [len(line.split()) for line in text.splitlines() if line.strip()]
+    in_long = [n for n in counts if n >= 12]
+    # Measured in words, not lines: a letter's short header lines (patient, ward, dates,
+    # headings) must not outvote its paragraphs.
+    return len(in_long) >= 2 and sum(in_long) >= 0.5 * sum(counts)
 
 
 def looks_like_document_image(img: Image.Image) -> bool:

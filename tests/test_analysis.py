@@ -324,3 +324,56 @@ def test_positive_and_negative_results():
     text = explain_lab_report(r)
     assert "Dengue NS1 Antigen: Positive" in text and "**Important:** Dengue NS1 Antigen is positive" in text
     assert explain_lab_report(analyse_lab_text("Dengue IgM NEGATIVE")).startswith("I found 1 test reported as")
+
+
+def test_letter_naming_a_positive_negative_test():
+    from medilens.analysis.letter import analyse_letter, explain_letter
+
+    found = analyse_letter("She was admitted with fever. The dengue NS1 antigen was positive and her platelets fell.")
+    assert "dengue_ns1" in found["tests"]
+    assert "**Dengue NS1 Antigen**" in explain_letter(found)
+
+
+def test_letters_and_lab_reports_with_long_comments():
+    from medilens.analysis.documents import looks_like_prose
+    from medilens.analysis.lab_report import table_rows
+
+    header = "Patient  Sample Patient B\nAge / Sex  41 Y / M\nAdmitted  09/12/2026\nWard  3\nProgress\n"
+    letter = header + (
+        "His platelet count fell during the first two days and then began to rise again slowly.\n"
+        "The haematocrit was watched closely and stayed stable with oral fluids and rest at home.\n"
+        "He was advised to avoid ibuprofen and aspirin until he is reviewed at the clinic again.\n")
+    assert looks_like_prose(letter) and table_rows(letter) == 0  # short header lines don't outvote sentences
+    comments = ("A negative result does not exclude infection and the test should be repeated if fever continues.\n"
+                * 4)
+    lab = "Hemoglobin 13.2 g/dL 12.0 - 15.5\nPlatelet Count 62 10^9/L 150 - 400\nWBC 2.9 10^9/L 4.0 - 11.0\n" + comments
+    assert looks_like_prose(lab) and table_rows(lab) == 3  # the assistant reads this as a lab report
+
+
+def test_sample_reports_read_as_described(tmp_path):
+    """The fictional samples in examples/samples (scripts/make_sample_reports.py)."""
+    pytest.importorskip("pypdf")
+    pytest.importorskip("pdfminer")
+    import importlib.util
+
+    from medilens.analysis.documents import looks_like_prose, read_pdf
+    from medilens.analysis.lab_report import table_rows
+
+    spec = importlib.util.spec_from_file_location("samples", Path(__file__).parents[1] / "scripts" / "make_sample_reports.py")
+    samples = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(samples)
+
+    def text(name):
+        path = tmp_path / name
+        samples.write_pdf(samples.SAMPLES[name][1](), path, name)
+        return read_pdf(path.read_bytes()).text
+
+    r = analyse_lab_text(text("02_dengue_fever.pdf"))
+    assert {x.test_id: x.status for x in r.results if x.status != "normal"} == {
+        "wbc": "low", "neutrophils": "low", "lymphocytes": "high", "hematocrit": "high", "platelets": "low"}
+    assert [(q.test_id, q.result) for q in r.qualitative] == [
+        ("dengue_ns1", "positive"), ("dengue_igm", "negative"), ("dengue_igg", "negative")]
+    urgent = analyse_lab_text(text("06_urgent_values.pdf"))
+    assert {x.test_id for x in urgent.critical} == {"potassium", "random_glucose", "hemoglobin"}
+    letter = text("08_discharge_letter.pdf")
+    assert looks_like_prose(letter) and table_rows(letter) < 3

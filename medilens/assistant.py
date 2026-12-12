@@ -18,7 +18,7 @@ from PIL import Image
 
 from . import DISCLAIMER
 from .analysis import documents
-from .analysis.lab_report import analyse_lab_text, explain_lab_report
+from .analysis.lab_report import analyse_lab_text, explain_lab_report, table_rows
 from .analysis.letter import analyse_letter, explain_letter
 from .analysis.prescription import analyse_prescription_text, explain_prescription
 from .config import Settings
@@ -144,7 +144,8 @@ class MediLensAssistant:
                             "number against your original report before relying on the explanation.")
 
         if kind in ("auto", "xray"):
-            kind = "letter" if documents.looks_like_prose(text) else documents.classify_text(text)
+            prose = documents.looks_like_prose(text) and table_rows(text) < 3
+            kind = "letter" if prose else documents.classify_text(text)
         if kind == "letter":
             found = analyse_letter(text)
             explanation = explain_letter(found)

@@ -24,7 +24,7 @@ def analyse_letter(text: str) -> dict:
 
 def explain_letter(found: dict) -> str:
     meds = {m["id"]: m for m in kb.medications()}
-    tests = {t["id"]: t for t in kb.lab_tests()}
+    tests = {t["id"]: t for t in kb.lab_tests() + kb.qualitative_tests()}
     out = [INTRO, ""]
     if not found["medicines"] and not found["tests"]:
         out.append("I couldn't find any medicines or tests that I recognise in it.")

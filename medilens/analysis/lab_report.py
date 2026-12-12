@@ -329,6 +329,13 @@ def interpret(parsed: dict, raw_line: str, sex: str | None = None) -> LabResult:
     )
 
 
+def table_rows(text: str) -> int:
+    """Short lines that read as a lab result ("Hemoglobin 13.2 g/dL 12.0 - 15.5"). A
+    lab report with long comments still has these; a letter written in sentences doesn't."""
+    return sum(1 for line in text.splitlines()
+               if 0 < len(line.split()) < 12 and "\ufffd" not in line and parse_line(line.strip()) is not None)
+
+
 def analyse_lab_text(text: str, sex: str | None = None) -> LabReport:
     results: list[LabResult] = []
     unrecognised: list[str] = []

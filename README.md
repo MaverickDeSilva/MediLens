@@ -61,7 +61,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 git clone <this repo> && cd MediLens
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[pdf,dev]"
-pytest                                  # 63 tests, CPU only
+pytest                                  # 69 tests, CPU only
 ```
 
 The lab-report and prescription explainers work **immediately** on text and PDFs, with no trained model needed:
@@ -73,6 +73,8 @@ medilens analyse examples/demo_prescription.txt
 medilens ask "What does a high TSH mean?"
 medilens serve                          # private web app at http://127.0.0.1:8765
 ```
+
+`examples/samples/` has eleven fictional sample documents to upload: blood counts (normal, and dengue with NS1 positive), diabetes and cholesterol, kidney and liver, thyroid and vitamins, urgent values, a prescription, a discharge letter, and the dengue report as a scan and as phone photos. Its [README](examples/samples/README.md) says what MediLens should show for each; `python scripts/make_sample_reports.py` regenerates them.
 
 The web app is laid out like a phone app, with Home, Ask, Reports and More tabs and a + button to upload a report. To save reports, create an account with your **National ID** (Sri Lankan NIC, old `851234567V` or new `198512345678` format) and a password of 8 or more characters. Each National ID gets its own encrypted vault on this computer, so family members can use **Switch** to sign in to their own. You can also continue without an account; nothing is saved then.
 
