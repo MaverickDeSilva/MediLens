@@ -72,6 +72,10 @@ def knowledge_passages() -> list[Passage]:
         out.append(Passage(f"lab:{t['id']}", t["name"],
                            f"{t['name']} ({alias}) is one of the {t['panel']} tests. {t['what']} "
                            f"If it is low: {t['low']} If it is high: {t['high']}", " ".join(t["aliases"])))
+    for t in kb.qualitative_tests():
+        out.append(Passage(f"lab:{t['id']}", t["name"],
+                           f"{t['name']} ({', '.join(t['aliases'][:4])}) is one of the {t['panel']} tests. {t['what']} "
+                           f"If it is negative: {t['negative']} If it is positive: {t['positive']}", " ".join(t["aliases"])))
     for m in kb.medications():
         out.append(Passage(f"med:{m['id']}", m["name"],
                            f"{m['name']} ({', '.join(m['aliases'][:4])}) is {kb.with_article(m['class'].lower())}. {m['used_for']} "

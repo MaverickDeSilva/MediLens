@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -45,7 +46,83 @@ def pdf_text(data: bytes) -> str:
 
 
 def read_pdf(data: bytes) -> Extracted:
-    """The PDF's text layer. Some PDF tools give glyphs private names such as
+    """The PDF's text layer, one printed row per line.
+
+    pypdf reads the text first; it refuses to guess characters it cannot
+    decode (see _read_pdf_pypdf), and if any were found its result is used.
+    Otherwise table rows are rebuilt from where each piece of text sits on the
+    page (pdfminer.six), and used only if both readers found exactly the same
+    digits, so rebuilding rows can reorder text but never change a number."""
+    out = _read_pdf_pypdf(data)
+    if out.warnings or not out.text.strip():
+        return out
+    try:
+        import pdfminer  # noqa: F401
+    except ImportError:
+        out.warnings.append("Tables in PDFs are read more reliably with the 'pdfminer.six' package "
+                            "(pip install pdfminer.six). Please check each value against your report.")
+        return out
+    rows = _pdf_rows(data)
+    if rows is None:
+        return out
+    if Counter(re.findall(r"\d", rows)) != Counter(re.findall(r"\d", out.text)):
+        out.warnings.append("The columns in this PDF could not be lined up with certainty, so some results may "
+                            "not have been read. Please check them against your report.")
+        return out
+    return Extracted("pdf", rows)
+
+
+def _text_lines(item):
+    """Every horizontal text line in a pdfminer layout item, including inside figures."""
+    from pdfminer.layout import LTTextLineHorizontal
+
+    if isinstance(item, LTTextLineHorizontal):
+        yield item
+    elif hasattr(item, "__iter__"):
+        for child in item:
+            yield from _text_lines(child)
+
+
+def _pdf_rows(data: bytes) -> str | None:
+    """Rebuild printed rows from text positions. PDFs often place each table
+    column separately ("NAME", later "13.0 - 17.0", then "15.3"), and reading
+    them in file order runs columns together ("13.0 - 17.015.3"). Text pieces
+    whose vertical centres line up form one row, ordered left to right and
+    separated by two spaces. None if pdfminer is missing or a glyph can't be
+    decoded (pypdf's reader repairs those)."""
+    try:
+        from pdfminer.high_level import extract_pages
+        from pdfminer.layout import LAParams
+    except ImportError:
+        return None
+    params = LAParams(line_margin=0.2, char_margin=2.0, boxes_flow=None, all_texts=True)
+    try:
+        pages = []
+        for page in extract_pages(io.BytesIO(data), laparams=params):
+            pieces = []
+            for ln in _text_lines(page):
+                text = re.sub(r"\s+", " ", ln.get_text()).strip()
+                if text:
+                    pieces.append(((ln.y0 + ln.y1) / 2, max(ln.y1 - ln.y0, 1.0), ln.x0, text))
+            pieces.sort(key=lambda p: (-p[0], p[2]))
+            rows: list[list] = []
+            for cy, h, x, text in pieces:
+                row = rows[-1] if rows else None
+                if row and abs(row[0] - cy) <= 0.45 * max(h, row[1]):
+                    row[2].append((x, text))
+                else:
+                    rows.append([cy, h, [(x, text)]])
+            pages.append("\n".join("  ".join(t for _, t in sorted(r[2])) for r in rows))
+    except Exception:  # a damaged or unusual PDF: let pypdf try
+        return None
+    text = "\n\n".join(pages)
+    if "(cid:" in text:  # a character pdfminer could not decode
+        return None
+    return text
+
+
+def _read_pdf_pypdf(data: bytes) -> Extracted:
+    """The PDF's text layer as pypdf reads it. Some PDF tools give glyphs private names such as
     "g3" (glyph number 3, the space in most TrueType fonts); pypdf then writes
     "/g3" into the text in place of each space. Names the font's encoding puts
     at character code 32 are turned back into spaces. Any other undecodable

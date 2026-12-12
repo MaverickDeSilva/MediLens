@@ -18,7 +18,9 @@ from .. import knowledge as kb
 _GROUPED = r"\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}"
 NUM = rf"(?:{_GROUPED})(?:\.\d+)?(?![\d,])|\d+,\d{{1,2}}(?![\d,])|\d+(?:\.\d+)?|\.\d+"
 _NUM_RE = re.compile(NUM)
-_RANGE_RE = re.compile(rf"(?P<lo>{NUM})\s*(?:-|–|—|to)\s*(?P<hi>{NUM})", re.I)
+# "13.0 - 17.0", "4.5 to 5.6", and percentages written on both ends ("40%-80%").
+_RANGE_RE = re.compile(rf"(?P<lo>{NUM})\s*%?\s*(?:-|–|—|to)\s*(?P<hi>{NUM})", re.I)
+_STARTS_RANGE = re.compile(rf"\s*%?\s*(?:-|–|—|to)\s*(?P<hi>{NUM})", re.I)
 _UPPER_RE = re.compile(rf"(?:<=?|≤|up\s*to|upto|less\s+than|below)\s*(?P<hi>{NUM})", re.I)
 _LOWER_RE = re.compile(rf"(?:>=?|≥|more\s+than|greater\s+than|above)\s*(?P<lo>{NUM})", re.I)
 _FLAG_RE = re.compile(r"^\s*(?:\(|\[)?(H|L|HH|LL|HIGH|LOW|\*|↑|↓|A|ABN)(?:\)|\])?(?=\s|$)", re.I)
@@ -59,10 +61,29 @@ class LabResult:
 
 
 @dataclass
+class QualitativeResult:
+    """A test reported as positive or negative (e.g. dengue NS1 antigen), not as a number."""
+
+    test_id: str
+    name: str
+    panel: str
+    raw_line: str
+    result: str  # "positive" | "negative"
+    printed: str  # as written on the report, e.g. "NON-REACTIVE"
+    what: str
+    meaning: str
+    ask: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
 class LabReport:
     results: list[LabResult]
     unrecognised: list[str]
     sex: str | None = None
+    qualitative: list[QualitativeResult] = field(default_factory=list)
 
     @property
     def abnormal(self) -> list[LabResult]:
@@ -77,6 +98,7 @@ class LabReport:
             "results": [r.to_dict() for r in self.results],
             "unrecognised": self.unrecognised,
             "sex": self.sex,
+            "qualitative": [q.to_dict() for q in self.qualitative],
         }
 
 
@@ -106,6 +128,12 @@ def parse_line(line: str) -> dict | None:
     token = m.group()
     value = _num(token)
     after = rest[m.end():]
+    # A number that opens a range ("150 - 400") is the range, not the result. Then the
+    # result is missing or the columns are out of order ("150 - 400237"): read nothing
+    # rather than risk a wrong value.
+    opens = _STARTS_RANGE.match(after)
+    if opens and _num(opens.group("hi")) > value:
+        return None
 
     flag = None
     fm = _FLAG_RE.match(after)
@@ -121,15 +149,51 @@ def parse_line(line: str) -> dict | None:
         lo = _num(g["lo"]) if g.get("lo") else None
         hi = _num(g["hi"]) if g.get("hi") else None
         unit_text = after[: rng_m.start()]
+        if g.get("lo") and unit_text.rstrip().endswith("<"):  # "<0.1%-02%": no lower limit
+            lo, unit_text = None, unit_text.rstrip()[:-1]
         if not unit_text.strip():
             unit_text = after[rng_m.end():]  # unit printed after the range
+    percent = "(%)" in unit_text.replace(" ", "")  # "L/L(%)": the value is given as a percentage
     unit_text = re.sub(r"[()\[\]]", " ", unit_text).strip()
-    unit = kb.normalise_unit(unit_text)
+    unit = "%" if percent else kb.normalise_unit(unit_text)
     if unit is None and unit_text:
         unit = kb.normalise_unit(unit_text.split()[0])
     if lo is not None and hi is not None and lo > hi:
         lo, hi = hi, lo
     return {"test": test, "value": value, "token": token, "unit": unit, "ref_low": lo, "ref_high": hi, "flag": flag}
+
+
+# Longest forms first: "non-reactive" must not be read as "reactive".
+_QUAL_WORDS = [("not detected", "negative"), ("non reactive", "negative"), ("nonreactive", "negative"),
+               ("negative", "negative"), ("detected", "positive"), ("reactive", "positive"), ("positive", "positive")]
+
+
+def parse_qualitative(line: str) -> QualitativeResult | None:
+    """A known positive/negative test name followed directly by its result
+    ("DENGUE VIRUS NS1 ANTIGEN  NEGATIVE"). Sentences that merely mention the
+    test ("NS1 antigen was found in ...") are not results."""
+    words = re.sub(r"[:=]", " ", line).strip(" -•*\t").split()
+    for k in range(min(7, len(words) - 1), 0, -1):
+        test = kb.find_qualitative_test(" ".join(words[:k]))
+        if test is None:
+            continue
+        rest = re.sub(r"[^a-z ]+", " ", " ".join(words[k:]).lower().replace("-", " "))
+        rest = re.sub(r"\s+", " ", rest).strip()
+        for phrase, result in _QUAL_WORDS:
+            if rest == phrase or rest.startswith(phrase + " "):
+                n = len(phrase.split())
+                if phrase in ("non reactive", "not detected") and "-" in words[k]:
+                    n -= 1  # "NON-REACTIVE" is one printed word
+                tail = words[k + n:]
+                # A result ends the row, or is followed by a short note or "(index 3.2)";
+                # a sentence ("negative test results cannot exclude ...") is not a result.
+                if len(tail) > 2 and not re.match(r"[(\[\d]", tail[0]):
+                    return None
+                printed = " ".join(words[k:k + n])
+                return QualitativeResult(test["id"], test["name"], test["panel"], line.strip(), result, printed,
+                                         test["what"], test[result], list(test.get("ask", [])))
+        return None
+    return None
 
 
 def _log_distance(v: float, lo: float | None, hi: float | None) -> float:
@@ -268,9 +332,16 @@ def interpret(parsed: dict, raw_line: str, sex: str | None = None) -> LabResult:
 def analyse_lab_text(text: str, sex: str | None = None) -> LabReport:
     results: list[LabResult] = []
     unrecognised: list[str] = []
+    qualitative: list[QualitativeResult] = []
     seen: set[str] = set()
     for raw in text.splitlines():
         line = raw.strip()
+        q = parse_qualitative(line) if line and "\ufffd" not in line else None
+        if q is not None:
+            if q.test_id not in seen:
+                seen.add(q.test_id)
+                qualitative.append(q)
+            continue
         if not line or not _NUM_RE.search(line):
             continue
         # U+FFFD marks a character that could not be decoded (e.g. in a PDF):
@@ -285,7 +356,7 @@ def analyse_lab_text(text: str, sex: str | None = None) -> LabReport:
             continue
         seen.add(r.test_id)
         results.append(r)
-    return LabReport(results=results, unrecognised=unrecognised[:30], sex=sex)
+    return LabReport(results=results, unrecognised=unrecognised[:30], sex=sex, qualitative=qualitative)
 
 
 # -------------------------------------------------------------- explanation
@@ -329,16 +400,26 @@ def _range_text(r: LabResult) -> str:
 
 
 def explain_lab_report(report: LabReport) -> str:
-    if not report.results:
+    quals = report.qualitative
+    if not report.results and not quals:
         return (
             "I could not find any lab tests I recognise in this document. If it is a photo, "
             "try a sharper, well-lit, straight-on picture, or type the values in."
         )
     out = []
     n, ab = len(report.results), report.abnormal
-    out.append(f"I found {n} test result{'s' if n != 1 else ''}. "
-               f"{n - len(ab)} {'is' if n - len(ab) == 1 else 'are'} within range and "
-               f"{len(ab)} {'needs' if len(ab) == 1 else 'need'} attention.")
+    if n:
+        out.append(f"I found {n} test result{'s' if n != 1 else ''}. "
+                   f"{n - len(ab)} {'is' if n - len(ab) == 1 else 'are'} within range and "
+                   f"{len(ab)} {'needs' if len(ab) == 1 else 'need'} attention.")
+    if quals:
+        names = ", ".join(q.name for q in quals)
+        out.append(f"{'I also found' if n else 'I found'} {len(quals)} test{'s' if len(quals) != 1 else ''} "
+                   f"reported as positive or negative ({names}).")
+    pos = [q.name for q in quals if q.result == "positive"]
+    if pos:
+        out.append(f"\n**Important:** {', '.join(pos)} {'is' if len(pos) == 1 else 'are'} positive. "
+                   "Please make sure your doctor sees this result soon.")
     if report.critical:
         names = ", ".join(r.name for r in report.critical)
         out.append(f"\n**Important:** {names} {'is' if len(report.critical) == 1 else 'are'} far outside the usual "
@@ -363,6 +444,13 @@ def explain_lab_report(report: LabReport) -> str:
             cat = f" ({r.category})" if r.category and r.category != "normal" else ""
             note = f" — note: {r.value_note}" if r.value_note else ""
             out.append(f"- {r.name}: {_fmt(r.value)}{unit}{cat}{note}")
+    if quals:
+        out.append("\n### Positive / negative results")
+        for q in quals:
+            out.append(f"- **{q.name}: {q.result.capitalize()}**"
+                       + (f' (written as "{q.printed}")' if q.printed.lower() != q.result else ""))
+            out.append(f"  - *What it is:* {q.what}")
+            out.append(f"  - *What this can mean:* {q.meaning}")
     qs = []
     present = {r.test_id: [a for a in kb.find_lab_test(r.name)["aliases"] if len(a) >= 4] for r in report.results}
     for r in ab:
@@ -371,6 +459,10 @@ def explain_lab_report(report: LabReport) -> str:
             redundant = any(tid != r.test_id and any(a in q.lower() for a in aliases) for tid, aliases in present.items())
             if q not in qs and not redundant:
                 qs.append(q)
+    for q in quals:
+        for a in q.ask:
+            if a not in qs:
+                qs.append(a)
     if qs:
         out.append("\n### Questions you could ask your doctor")
         out += [f"- {q}" for q in qs[:6]]

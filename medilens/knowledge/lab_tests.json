@@ -67,7 +67,11 @@
         "total wbc count",
         "leucocytes",
         "leukocytes",
-        "total count"
+        "total count",
+        "white cell count",
+        "total white cell count",
+        "total white blood cell count",
+        "wcc"
       ],
       "canonical_unit": "x10^9/L",
       "units": {
@@ -225,7 +229,8 @@
       "aliases": [
         "mch",
         "mean corpuscular hemoglobin",
-        "mean cell hemoglobin"
+        "mean cell hemoglobin",
+        "mean cell haemoglobin"
       ],
       "canonical_unit": "pg",
       "units": {
@@ -251,7 +256,11 @@
       "panel": "Complete Blood Count (CBC)",
       "aliases": [
         "mchc",
-        "mean corpuscular hemoglobin concentration"
+        "mean corpuscular hemoglobin concentration",
+        "mean cell hemoglobin concentration",
+        "mean cell haemoglobin concentration",
+        "mch concentration",
+        "m.c.h. concentration"
       ],
       "canonical_unit": "g/dL",
       "units": {
@@ -274,6 +283,38 @@
       "low": "Often low with iron deficiency.",
       "high": "Uncommon; can occur with some inherited red-cell conditions or be a lab artefact.",
       "ask": []
+    },
+    {
+      "id": "rdw",
+      "name": "Red Cell Distribution Width (RDW)",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "rdw",
+        "rdw-cv",
+        "rdw cv",
+        "red cell distribution width",
+        "red cells distribution width",
+        "red blood cell distribution width"
+      ],
+      "canonical_unit": "%",
+      "units": {
+        "%": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          11.5,
+          14.5
+        ]
+      },
+      "what": "RDW shows how much your red blood cells vary in size.",
+      "low": "A low RDW is not usually a concern.",
+      "high": "A high RDW means your red blood cells vary in size more than usual. It is often seen with low iron, vitamin B12 or folate, or after blood loss, and doctors usually read it together with MCV and hemoglobin.",
+      "ask": [
+        "Should my iron, vitamin B12 or folate levels be checked?"
+      ]
     },
     {
       "id": "platelets",
@@ -437,6 +478,34 @@
       "what": "Monocytes are white blood cells that clean up damaged cells and fight some infections.",
       "low": "A low value on its own is rarely significant.",
       "high": "High values can occur during recovery from infection or with long-term inflammation.",
+      "ask": []
+    },
+    {
+      "id": "basophils",
+      "name": "Basophils",
+      "panel": "Complete Blood Count (CBC)",
+      "aliases": [
+        "basophils",
+        "basophil",
+        "basophils %",
+        "baso"
+      ],
+      "canonical_unit": "%",
+      "units": {
+        "%": [
+          1,
+          0
+        ]
+      },
+      "range": {
+        "any": [
+          0,
+          2
+        ]
+      },
+      "what": "Basophils are the least common white blood cells; they take part in allergic reactions and inflammation.",
+      "low": "A low or zero basophil count is common and is rarely a concern on its own.",
+      "high": "Slightly high values can occur with allergies or long-term inflammation. A persistently high value is uncommon, and your doctor may look for the cause.",
       "ask": []
     },
     {
@@ -1805,6 +1874,65 @@
       "high": "A high INR means blood takes longer to clot and bleeding risk is higher. If you take warfarin and your INR is high, contact your doctor or clinic promptly.",
       "ask": [
         "What is my INR target?"
+      ]
+    }
+  ],
+  "_note_qualitative": "'qualitative' tests are reported as positive or negative (or reactive / detected), not as a number.",
+  "qualitative": [
+    {
+      "id": "dengue_ns1",
+      "name": "Dengue NS1 Antigen",
+      "panel": "Dengue",
+      "aliases": [
+        "dengue ns1 antigen",
+        "dengue virus ns1 antigen",
+        "dengue ns1 ag",
+        "dengue ns1",
+        "ns1 antigen",
+        "ns1 ag",
+        "ns1"
+      ],
+      "what": "The dengue NS1 antigen test looks for a protein (NS1) made by the dengue virus. It works best in the first few days of fever.",
+      "negative": "The test did not find the dengue NS1 protein. This makes dengue less likely, but it does not rule it out, especially if the test was done after the first few days of fever. If you still have a fever or feel unwell, your doctor may repeat it or check dengue antibodies and your blood count.",
+      "positive": "The test found the dengue NS1 protein, which usually means a current dengue infection. Your doctor will usually recheck your blood count to watch your platelets and hematocrit. Avoid aspirin and ibuprofen unless your doctor says otherwise. Seek urgent care for severe stomach pain, repeated vomiting, bleeding gums or nose, black stools, or feeling faint or very drowsy.",
+      "ask": [
+        "Should this test be repeated, or should dengue antibodies be checked?"
+      ]
+    },
+    {
+      "id": "dengue_igm",
+      "name": "Dengue IgM Antibody",
+      "panel": "Dengue",
+      "aliases": [
+        "dengue igm antibody",
+        "dengue igm antibodies",
+        "dengue virus igm",
+        "dengue igm",
+        "dengue antibody igm"
+      ],
+      "what": "Dengue IgM antibodies are made by the immune system within about a week of a dengue infection.",
+      "negative": "No dengue IgM antibodies were found. Early in an illness they may not have formed yet, so your doctor may repeat the test.",
+      "positive": "Dengue IgM antibodies were found, which suggests a recent or current dengue infection. Your doctor will read this together with your symptoms and blood count.",
+      "ask": [
+        "Does this mean I have dengue now, or had it recently?"
+      ]
+    },
+    {
+      "id": "dengue_igg",
+      "name": "Dengue IgG Antibody",
+      "panel": "Dengue",
+      "aliases": [
+        "dengue igg antibody",
+        "dengue igg antibodies",
+        "dengue virus igg",
+        "dengue igg",
+        "dengue antibody igg"
+      ],
+      "what": "Dengue IgG antibodies show that the immune system has met dengue, now or in the past.",
+      "negative": "No dengue IgG antibodies were found, so there is no sign of a past dengue infection on this test.",
+      "positive": "Dengue IgG antibodies were found. This can mean a past dengue infection, or, together with other results, a repeat infection. Your doctor will interpret it with your other tests.",
+      "ask": [
+        "Does this result mean a past infection or a current one?"
       ]
     }
   ]

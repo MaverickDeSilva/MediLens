@@ -15,7 +15,7 @@ def _entity_index() -> tuple[re.Pattern, dict[str, str], dict[str, list[str]]]:
     Short abbreviations (ESR, TSH, LDL...) matter: a small model drifting to
     "ESR is a marker of inflammation" must be caught."""
     alias_to_id: dict[str, str] = {}
-    for t in kb.lab_tests():
+    for t in kb.lab_tests() + kb.qualitative_tests():
         for a in t["aliases"] + [t["name"]]:
             alias_to_id[a.lower()] = f"lab:{t['id']}"
     for m in kb.medications():

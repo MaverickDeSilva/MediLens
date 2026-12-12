@@ -20,6 +20,11 @@ def lab_tests() -> list[dict]:
     return _load("lab_tests.json")["tests"]
 
 
+def qualitative_tests() -> list[dict]:
+    """Tests reported as positive / negative rather than as a number."""
+    return _load("lab_tests.json").get("qualitative", [])
+
+
 def medications() -> list[dict]:
     return _load("medications.json")["medications"]
 
@@ -72,6 +77,16 @@ def find_lab_test(name: str, cutoff: float = 0.86) -> dict | None:
             return idx[key3]
     m = difflib.get_close_matches(key2, idx.keys(), n=1, cutoff=cutoff)
     return idx[m[0]] if m else None
+
+
+@lru_cache(maxsize=None)
+def _qualitative_alias_index() -> dict[str, dict]:
+    return {_norm(a): t for t in qualitative_tests() for a in t["aliases"] + [t["name"]]}
+
+
+def find_qualitative_test(name: str) -> dict | None:
+    """Exact name match only: no fuzzy matching for a positive/negative result."""
+    return _qualitative_alias_index().get(_norm(name))
 
 
 def find_medication(word: str, cutoff: float = 0.85) -> dict | None:

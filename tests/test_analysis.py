@@ -223,3 +223,104 @@ def test_letter_written_in_sentences():
     assert "letter or report" in text and "11.2" not in text  # numbers in sentences are not interpreted
     # Read as a prescription anyway, whole sentences are not listed as unidentified items.
     assert all(len(u.split()) <= 15 for u in analyse_prescription_text(letter).unrecognised)
+
+
+def _table_pdf(rows: list[list[tuple[float, str]]]) -> bytes:
+    """A one-page PDF that places each table cell separately, right-hand columns
+    first, as some lab systems do: read in file order, the columns run together."""
+    ops, y = ["BT /F1 10 Tf"], 700.0
+    for cells in rows:
+        order = sorted(cells, key=lambda c: -c[0])  # rightmost cell first
+        x0, text = order[0]
+        ops.append(f"1 0 0 1 {x0} {y} Tm ({text}) Tj")
+        px = x0
+        for x, text in order[1:]:
+            ops.append(f"{x - px} 0 Td ({text}) Tj")
+            px = x
+        y -= 18
+    ops.append("ET")
+    content = " ".join(ops)
+    objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{o}\nendobj\n".encode()
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
+    return out + f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+
+
+_CBC_ROWS = [
+    [(36, "TOTAL WHITE CELL COUNT"), (282, "10.5"), (318, "10^9/L"), (462, "4.00 - 11.0")],
+    [(48, "NEUTROPHILS"), (282, "56.3"), (330, "%   5.9"), (462, "40%-80% (2.0-7.0)")],
+    [(48, "MONOCYTES"), (282, "10.1"), (330, "%   1.1"), (430, "H"), (462, "02%-10% (0.2-1.0)")],
+    [(48, "BASOPHILS"), (282, "0.3"), (330, "%   0.0"), (462, "<0.1%-02%")],
+    [(48, "HAEMATOCRIT"), (282, "46.3"), (330, "L/L(%)"), (462, "40.0 - 47.0")],
+    [(48, "M.C.H. CONCENTRATION"), (282, "33.0"), (330, "g/dL"), (462, "32.0 - 36.0")],
+    [(48, "RED CELLS DISTRIBUTION WIDTH"), (282, "13.5"), (330, "%"), (462, "12.0 - 15.0")],
+    [(36, "PLATELET COUNT"), (282, "237"), (318, "10^9/L"), (462, "150 - 400")],
+    [(36, "DENGUE VIRUS NS1 ANTIGEN"), (282, "NEGATIVE")],
+]
+
+
+def test_pdf_table_columns_are_rebuilt_into_rows():
+    """Each cell placed separately: in file order "150 - 400" and "237" run together as
+    "150 - 400237"; rebuilt by position the row reads correctly."""
+    pytest.importorskip("pypdf")
+    pytest.importorskip("pdfminer")
+    from medilens.analysis.documents import read_pdf
+
+    ex = read_pdf(_table_pdf(_CBC_ROWS))
+    assert "PLATELET COUNT  237  10^9/L  150 - 400" in ex.text.splitlines() and not ex.warnings
+    r = analyse_lab_text(ex.text)
+    got = {x.test_id: (x.value, x.unit, x.ref_low, x.ref_high, x.status) for x in r.results}
+    assert got == {
+        "wbc": (10.5, "x10^9/L", 4.0, 11.0, "normal"),
+        "neutrophils": (56.3, "%", 40.0, 80.0, "normal"),  # not the absolute-count range 2.0-7.0
+        "monocytes": (10.1, "%", 2.0, 10.0, "high"),
+        "basophils": (0.3, "%", None, 2.0, "normal"),  # "<0.1%" has no lower limit
+        "hematocrit": (46.3, "%", 40.0, 47.0, "normal"),  # "L/L(%)" is given as a percentage
+        "mchc": (33.0, "g/dL", 32.0, 36.0, "normal"),
+        "rdw": (13.5, "%", 12.0, 15.0, "normal"),
+        "platelets": (237.0, "x10^9/L", 150.0, 400.0, "normal"),
+    }
+    assert [(q.test_id, q.result) for q in r.qualitative] == [("dengue_ns1", "negative")]
+
+
+def test_a_number_that_opens_a_range_is_never_the_value():
+    # Columns run together (a PDF read in file order): no value rather than a wrong one.
+    for line in ["PLATELET COUNT 150 - 400237 10^9/L", "TOTAL WHITE CELL COUNT 4.00 - 11.010.5 10^9/L",
+                 "Hemoglobin 13.0 to 17.0"]:
+        assert analyse_lab_text(line).results == [], line
+    # A dash used as an empty flag column is not a range.
+    r = analyse_lab_text("WBC 7.8 - 4.0 - 11.0 x10^9/L").results[0]
+    assert (r.value, r.ref_low, r.ref_high) == (7.8, 4.0, 11.0)
+
+
+def test_positive_and_negative_results():
+    from medilens.analysis.lab_report import explain_lab_report, parse_qualitative
+
+    cases = {
+        "DENGUE VIRUS NS1 ANTIGEN  NEGATIVE": ("dengue_ns1", "negative"),
+        "Dengue IgM  NON-REACTIVE": ("dengue_igm", "negative"),
+        "Dengue IgG: Reactive": ("dengue_igg", "positive"),
+        "Dengue NS1 Ag - Positive (index 3.2)": ("dengue_ns1", "positive"),
+        "NS1  not detected": ("dengue_ns1", "negative"),
+        # Sentences that mention the test are not results.
+        "NS1 antigen was found circulating in infected patients": None,
+        "Dengue NS1 negative test results cannot exclude a recent infection": None,
+    }
+    for line, want in cases.items():
+        q = parse_qualitative(line)
+        assert (q and (q.test_id, q.result)) == want, line
+    r = analyse_lab_text("Hemoglobin 13.5 g/dL 13.0 - 17.0\nDengue NS1 Antigen Positive")
+    text = explain_lab_report(r)
+    assert "Dengue NS1 Antigen: Positive" in text and "**Important:** Dengue NS1 Antigen is positive" in text
+    assert explain_lab_report(analyse_lab_text("Dengue IgM NEGATIVE")).startswith("I found 1 test reported as")

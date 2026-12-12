@@ -385,6 +385,7 @@ function reportSuggestions(cur) {
     for (const r of s.results || []) {
       if (/low|high/.test(r.status || "")) out.push(`What does a ${r.status.includes("low") ? "low" : "high"} ${r.name} mean?`);
     }
+    for (const q of s.qualitative || []) out.push(`What does a ${q.result} ${q.name} result mean?`);
   } else if (cur.kind === "prescription") {
     for (const i of s.items || []) out.push(`What is ${writtenName(i)} used for?`);
   }
