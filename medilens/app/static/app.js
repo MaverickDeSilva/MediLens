@@ -285,6 +285,8 @@ function openUpload(target) {
 $("fab").onclick = () => openUpload("page");
 $("homeUpload").onclick = () => openUpload("page");
 $("askAttach").onclick = () => openUpload("ask");
+// On a PC the sidebar has an upload button; on the Ask tab it explains the report in the conversation.
+$("sideUpload").onclick = () => openUpload(app.lastTab === "ask" && location.hash === "#ask" ? "ask" : "page");
 
 function resetUpload() {
   $("file").value = "";
