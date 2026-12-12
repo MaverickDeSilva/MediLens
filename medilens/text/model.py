@@ -18,7 +18,14 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from ..quant import dequantise_state
+if __name__ == "__main__" and not __package__:  # run as a file: python medilens/text/model.py
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "medilens.text"
+
+from ..quant import dequantise_state  # noqa: E402
 
 
 @dataclass
@@ -237,3 +244,66 @@ def load_medigpt(path, device: str = "cpu") -> tuple[MediGPT, dict]:
     model.load_state_dict(dequantise_state(ckpt))
     model.to(device).eval()
     return model, ckpt
+
+
+def _demo() -> None:
+    """Print the network, load the trained weights and let MediGPT answer questions.
+
+    From the MediLens folder:  python -m medilens.text.model
+                          or:  python medilens/text/model.py -q "What is HbA1c?"
+    """
+    import argparse
+    import os
+    import time
+    from pathlib import Path
+
+    from ..retrieval.bm25 import BM25Index, knowledge_passages
+    from .generate import ChatModel
+
+    root = Path(os.environ.get("MEDILENS_MODELS", Path(__file__).resolve().parents[2] / "models"))
+    ap = argparse.ArgumentParser(description="Show MediGPT and let the trained model answer a question.")
+    ap.add_argument("-q", "--question", action="append", help="question to ask (repeatable)")
+    ap.add_argument("--ckpt", default=str(root / "text" / "sft" / "best.pt"))
+    ap.add_argument("--tokenizer", default=str(root / "tokenizer.json"))
+    ap.add_argument("--temperature", type=float, default=0.3)
+    ap.add_argument("--max-new-tokens", type=int, default=220)
+    ap.add_argument("--seed", type=int, default=0)
+    a = ap.parse_args()
+    if not Path(a.ckpt).exists():
+        raise SystemExit(f"No trained weights at {a.ckpt}. Put the models folder inside MediLens or set MEDILENS_MODELS.")
+
+    model, ckpt = load_medigpt(a.ckpt)
+    c = model.cfg
+    block = model.blocks[0]
+    count = lambda m: sum(p.numel() for p in m.parameters())  # noqa: E731
+    print("MediGPT: decoder-only transformer, written from scratch in PyTorch")
+    print(f"  vocabulary {c.vocab_size:,} | context {c.max_seq_len} tokens | width {c.d_model} | {c.n_layers} layers")
+    print(f"  attention: {c.n_heads} query heads sharing {c.n_kv_heads} key/value heads, rotary positions")
+    print(f"  feed-forward: SwiGLU, hidden size {c.ffn_hidden:,} | normalisation: RMSNorm")
+    print(f"  parameters: {model.num_params():,}")
+    print(f"    token embedding (shared with output) {count(model.embed):>12,}")
+    print(f"    each of the {c.n_layers} blocks{'':17}{count(block):>12,}"
+          f"  (attention {count(block.attn):,}, feed-forward {count(block.ffn):,})")
+    print(f"    final norm{'':28}{count(model.norm):>12,}")
+    print(f"Trained weights: {a.ckpt}")
+    print(f"  stage {ckpt.get('stage')}, step {ckpt.get('step', 0):,}, validation loss {ckpt.get('val_loss', 0):.3f}")
+    del model, ckpt
+
+    torch.manual_seed(a.seed)
+    chat = ChatModel(a.ckpt, a.tokenizer)
+    index = BM25Index(knowledge_passages())
+    for q in a.question or ["What does high LDL cholesterol mean?"]:
+        hits = index.search(q, k=1)
+        context = "\n\n".join(f"{p.title}: {p.text}" for p, _ in hits)
+        t0 = time.perf_counter()
+        answer = chat.reply(q, context=context, temperature=a.temperature, max_new_tokens=a.max_new_tokens)
+        took = time.perf_counter() - t0
+        print(f"\nQuestion: {q}")
+        print(f"Passage found by BM25: {', '.join(p.title for p, _ in hits) or 'none'}")
+        print(f"MediGPT: {answer}")
+        print(f"({len(chat.tok.encode(answer))} tokens in {took:.1f} s)")
+    print("\nThis is the raw model. The app also checks for red flags before it and runs 9 safety checks after it.")
+
+
+if __name__ == "__main__":
+    _demo()
