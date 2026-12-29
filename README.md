@@ -150,3 +150,7 @@ docs/          architecture, training, data, privacy, safety, model card, roadma
 ## Medical disclaimer
 
 MediLens provides general health information to help people understand their documents. It is not medical advice, diagnosis or treatment, and it is not a substitute for a qualified healthcare professional. In an emergency, contact your local emergency number immediately.
+
+## Licence
+
+MediLens is released under the [MIT License](LICENSE): you may use, change and share the code and the included models, as long as you keep the copyright notice. Datasets you download for training keep their own licences; see [docs/DATA.md](docs/DATA.md).
