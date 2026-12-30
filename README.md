@@ -61,7 +61,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 git clone <this repo> && cd MediLens
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[pdf,dev]"
-pytest                                  # 69 tests, CPU only
+pytest                                  # 71 tests, CPU only
 ```
 
 The lab-report and prescription explainers work **immediately** on text and PDFs, with no trained model needed:

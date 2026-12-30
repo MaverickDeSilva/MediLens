@@ -25,6 +25,8 @@ _UPPER_RE = re.compile(rf"(?:<=?|≤|up\s*to|upto|less\s+than|below)\s*(?P<hi>{N
 _LOWER_RE = re.compile(rf"(?:>=?|≥|more\s+than|greater\s+than|above)\s*(?P<lo>{NUM})", re.I)
 _FLAG_RE = re.compile(r"^\s*(?:\(|\[)?(H|L|HH|LL|HIGH|LOW|\*|↑|↓|A|ABN)(?:\)|\])?(?=\s|$)", re.I)
 _DOT_THOUSANDS = re.compile(r"\d{1,3}\.\d{3}")  # "7.800": European style, or a comma misread by OCR
+# "10^9/L" with the caret read as a dash ("10-9/L", common in photos) is a unit, not a range.
+_POWER_UNIT = re.compile(r"(?<![\d.,])10\s*[-–—]\s*(3|6|9|12)(?=\s*/\s*[lLuµμm])")
 
 
 def _num(s: str) -> float:
@@ -118,10 +120,22 @@ def _split_name(line: str) -> tuple[dict | None, str]:
     return None, clean
 
 
+def _first_range(text: str):
+    """The first low-to-high range in text. Searching again from a skipped range's
+    upper number finds "4.0 - 11.0" in "11.0 - 4.0 - 11.0"."""
+    pos = 0
+    while (r := _RANGE_RE.search(text, pos)):
+        if _num(r.group("lo")) <= _num(r.group("hi")):
+            return r
+        pos = r.start("hi")
+    return None
+
+
 def parse_line(line: str) -> dict | None:
     test, rest = _split_name(line)
     if test is None:
         return None
+    rest = _POWER_UNIT.sub(r"10^\1", rest)
     m = _NUM_RE.search(rest)
     if not m:
         return None
@@ -142,7 +156,10 @@ def parse_line(line: str) -> dict | None:
         after = after[fm.end():]
 
     lo = hi = None
-    rng_m = _RANGE_RE.search(after) or _UPPER_RE.search(after) or _LOWER_RE.search(after)
+    # A range is printed low to high. "53.0 - 41.0" is not one (an OCR slip such as
+    # "40 - 7.5", or numbers from two columns): skip it rather than flip it, so the
+    # report's range is never one the lab did not print.
+    rng_m = _first_range(after) or _UPPER_RE.search(after) or _LOWER_RE.search(after)
     unit_text = after
     if rng_m:
         g = rng_m.groupdict()
@@ -158,8 +175,6 @@ def parse_line(line: str) -> dict | None:
     unit = "%" if percent else kb.normalise_unit(unit_text)
     if unit is None and unit_text:
         unit = kb.normalise_unit(unit_text.split()[0])
-    if lo is not None and hi is not None and lo > hi:
-        lo, hi = hi, lo
     return {"test": test, "value": value, "token": token, "unit": unit, "ref_low": lo, "ref_high": hi, "flag": flag}
 
 

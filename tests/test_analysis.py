@@ -304,6 +304,52 @@ def test_a_number_that_opens_a_range_is_never_the_value():
     assert (r.value, r.ref_low, r.ref_high) == (7.8, 4.0, 11.0)
 
 
+def test_a_range_is_never_flipped_or_read_from_a_unit():
+    # "10^9/L" read from a photo as "10-9/L" is a unit, not the range 9-10.
+    r = analyse_lab_text("Total White Cell Count  2.9  L  10-9/L  4.0. 11.0").results[0]
+    assert (r.unit, r.unit_assumed, r.ref_source, r.status) == ("x10^9/L", False, "typical", "low")
+    p = parse_line("Red Blood Cell Count 4.8 10-12/L 4.5 - 5.5")  # not a believable 10-12
+    assert (p["unit"], p["ref_low"], p["ref_high"]) == ("x10^12/L", 4.5, 5.5)
+    # A range printed high to low is an OCR slip, not the lab's range: never flip it.
+    for line in ["Neutrophils 38 L % 40 - 7.5", "Haematocrit 54.2 H % 53.0 - 41.0"]:
+        p = parse_line(line)
+        assert (p["ref_low"], p["ref_high"]) == (None, None), line
+    assert analyse_lab_text("Neutrophils 38 L % 40 - 7.5").results[0].status == "low"  # was "normal" (7.5-40)
+    p = parse_line("WBC 7.8 11.0 - 4.0 - 11.0 x10^9/L")  # the real range after a skipped one
+    assert (p["ref_low"], p["ref_high"]) == (4.0, 11.0)
+    p = parse_line("Platelets 250000 150000 - 450000 /cumm")  # a range before a unit is still a range
+    assert (p["ref_low"], p["ref_high"]) == (150000, 450000)
+
+
+def test_sample_photos_never_show_a_wrong_number(tmp_path):
+    """The scan and phone photos of the dengue sample, read by the published text-reading
+    model: a number may be missed, but every value and lab range shown must be the printed one."""
+    pytest.importorskip("torch")
+    from medilens.assistant import MediLensAssistant
+    from medilens.config import Settings
+
+    repo = Path(__file__).parents[1]
+    model = repo / "models" / "ocr" / "best.pt"
+    if not model.exists():
+        pytest.skip("published text-reading model not present")
+    s = Settings(home=tmp_path, ocr_model=model)
+    a = MediLensAssistant(s)
+    printed = {"wbc": (2.9, 4.0, 11.0), "neutrophils": (38, 40, 75), "lymphocytes": (49, 20, 45),
+               "monocytes": (9, 2, 10), "eosinophils": (3, 1, 6), "basophils": (1, 0, 2),
+               "hemoglobin": (17.1, 13.5, 17.5), "hematocrit": (54.2, 41.0, 53.0), "mcv": (88.4, 80.0, 100.0),
+               "platelets": (62, 150, 400)}
+    for name in ["09_blood_count_scan.png", "10_blood_count_phone_photo.jpg", "11_blood_count_tilted_photo.jpg"]:
+        r = a.analyse((repo / "examples" / "samples" / name).read_bytes())
+        assert r.kind == "lab_report", name
+        if "tilted" not in name:  # the steep photo reads nothing (examples/samples/README.md)
+            assert r.structured["results"], name
+        for x in r.structured["results"]:
+            value, lo, hi = printed[x["test_id"]]
+            assert x["value"] == value, (name, x["test_id"], x["value"])
+            if x["ref_source"] == "report":
+                assert (x["ref_low"], x["ref_high"]) == (lo, hi), (name, x["test_id"], x["ref_low"], x["ref_high"])
+
+
 def test_positive_and_negative_results():
     from medilens.analysis.lab_report import explain_lab_report, parse_qualitative
 
